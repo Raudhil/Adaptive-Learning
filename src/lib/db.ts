@@ -3,12 +3,25 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { PoolClient, Pool } from "pg";
 import { loadEnvConfig } from "@next/env";
+import { DB_SCHEMA_VERSION,ensureSchemaVersion,type SchemaState } from "./db-schema";
+import { installHtmlAssessment } from "./assessment/install-html";
 loadEnvConfig(process.cwd());
 type Row = Record<string, any>;
 export interface DB { query<T extends Row = Row>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>; }
 type Embedded = import("@electric-sql/pglite").PGlite;
-type Store = { client: Pool | Embedded; embedded: boolean };
+type Store = { client: Pool | Embedded; embedded: boolean } & SchemaState;
 const shared = globalThis as typeof globalThis & { learningDB?: Promise<Store> };
+async function applySchema(s:Store) {
+  const schema = await readFile(path.join(process.cwd(), "db/schema.sql"), "utf8");
+  if (s.embedded) await (s.client as Embedded).exec(schema);
+  else await (s.client as Pool).query(schema);
+  if(s.embedded)await(s.client as Embedded).transaction(tx=>installHtmlAssessment(tx as unknown as DB));
+  else {
+    const client=await(s.client as Pool).connect();
+    try{await client.query("BEGIN");await client.query("SELECT pg_advisory_xact_lock(2101026)");await installHtmlAssessment(client as DB);await client.query("COMMIT");}
+    catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+  }
+}
 async function open(): Promise<Store> {
   let client: Pool | Embedded;
   const embedded = !process.env.DATABASE_URL;
@@ -25,12 +38,16 @@ async function open(): Promise<Store> {
     const { Pool } = await import("pg");
     client = new Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
   }
-  const schema = await readFile(path.join(process.cwd(), "db/schema.sql"), "utf8");
-  if (embedded) await (client as Embedded).exec(schema);
-  else await (client as Pool).query(schema);
-  return { client, embedded };
+  const s:Store={client,embedded};
+  await ensureSchemaVersion(s,DB_SCHEMA_VERSION,()=>applySchema(s));
+  return s;
 }
-export async function store() { return shared.learningDB ??= open(); }
+export async function store() {
+  const s=await(shared.learningDB??=open());
+  // A development reload can reuse a connection opened before the latest schema existed.
+  await ensureSchemaVersion(s,DB_SCHEMA_VERSION,()=>applySchema(s));
+  return s;
+}
 export const db: DB = { async query<T extends Row>(sql: string, params: unknown[] = []) {
   const s = await store();
   const result = s.embedded ? await (s.client as Embedded).query(sql, params) : await (s.client as Pool).query(sql, params);

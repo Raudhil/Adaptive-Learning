@@ -1,10 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pageUser } from "@/lib/auth";
-import { db } from "@/lib/db";
 import { getKCs,getExercises } from "@/lib/content";
+import { HTML_KC_DEFINITIONS,isHtmlKC } from "@/lib/assessment/html-rubrics";
+
 export default async function Page({params}:{params:Promise<{kcId:string}>}){
  await pageUser(["student"]);const {kcId}=await params,nodes=await getKCs(),node=nodes.find(k=>k.id===kcId);if(!node)notFound();
- const materials=(await db.query("SELECT * FROM materials WHERE kc_id=$1 ORDER BY title",[kcId])).rows,exercises=(await getExercises()).filter(e=>e.kcs.some(k=>k.id===kcId));
- return <><Link href="/learn" className="back-link">← Semua materi</Link><div className="page-heading"><div><p className="eyebrow">{node.module} / {node.code}</p><h1>{node.name}</h1><p>{node.description}</p><p className="muted">{node.difficulty_level} ? Bobot kepentingan {node.importance_weight}/5 (bukan nilai ujian)</p>{node.assessment_ready===false&&<p className="notice">{node.assessment_note}</p>}<p className="muted">{node.prerequisites.length?`Prasyarat: ${node.prerequisites.map(p=>p.id).join(", ")}`:"Fondasi awal tanpa prasyarat."}</p></div></div><div className="detail-grid"><section>{materials.map(m=><article className="card material" key={m.id}><h2>{m.title}</h2>{m.type==="code"?<pre>{m.content}</pre>:<p className="prose">{m.content}</p>}{m.url&&<a href={m.url} target="_blank" rel="noopener noreferrer" className="button secondary">{m.type==="video"?"Tonton video":"Buka referensi"} ↗</a>}</article>)}{!materials.length&&<div className="empty card">Materi belum ditambahkan dosen.</div>}</section><aside className="card"><p className="eyebrow">UJI PEMAHAMAN</p><h2>Latihan konsep</h2>{exercises.map(e=><Link href={`/exercise/${e.id}`} className="exercise-link" key={e.id}><div><strong>{e.title}</strong><small>{e.tests.length} tes · Kesulitan {Math.round(e.difficulty*100)}%</small></div><span>→</span></Link>)}{!exercises.length&&<p className="muted">Latihan untuk konsep ini belum tersedia.</p>}</aside></div></>;
+ const exercises=(await getExercises()).filter(e=>e.kcs.some(k=>k.id===kcId));
+ const overview=isHtmlKC(kcId)?`${HTML_KC_DEFINITIONS[kcId].ability} ${HTML_KC_DEFINITIONS[kcId].boundary} Pilih latihan, kerjakan bagian target pada kode awal, lalu kirim untuk melihat hasil penilaian.`:`Pada pengujian ini, Anda akan berlatih ${node.description||node.name}. Pilih latihan dan kerjakan sesuai instruksi soal.`;
+ return <>
+  <Link href="/learn" className="back-link">← Daftar KC</Link>
+  <div className="page-heading"><h1>{node.name}</h1></div>
+  <section className="card kc-assessment" aria-labelledby="kc-test-heading">
+   <h2 id="kc-test-heading">Uji Pemahaman</h2>
+   <p className="kc-test-overview">{overview}</p>
+   <div className="kc-exercises" aria-label="Pilihan latihan">
+    {exercises.map(e=><Link href={`/exercise/${e.id}`} className="exercise-link" key={e.id}><strong>{e.title}</strong><span aria-hidden="true">→</span></Link>)}
+    {!exercises.length&&<p className="muted">Latihan untuk konsep ini belum tersedia.</p>}
+   </div>
+  </section>
+ </>;
 }

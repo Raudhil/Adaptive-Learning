@@ -3,18 +3,19 @@ import { getConfig, getKCs } from "./content";
 import { HttpError } from "./auth";
 import { managedClass } from "./pilot";
 import type { User } from "./types";
+import { ACTIVE_MODULES, CURRICULUM_VERSION, PRETEST_INSTRUMENT_VERSION } from "./curriculum";
 
 export async function classAnalytics(user:User,classId:string) {
  const course=await managedClass(user,classId);
  const {values}=await getConfig();
  const [{rows:students},{rows:states},nodes]=await Promise.all([
   db.query(`SELECT u.id,u.name,u.email,u.consent_at,e.joined_at,p.knn_label,p.method,p.created_at AS pretest_at,p.model_version,
-   (SELECT label FROM pilot_labels WHERE user_id=u.id AND class_id=e.class_id AND instrument_version='simpus-mcq-v2' ORDER BY created_at DESC,id DESC LIMIT 1) AS expert_label,
-   (SELECT rubric_version FROM pilot_labels WHERE user_id=u.id AND class_id=e.class_id AND instrument_version='simpus-mcq-v2' ORDER BY created_at DESC,id DESC LIMIT 1) AS expert_rubric_version,
+   (SELECT label FROM pilot_labels WHERE user_id=u.id AND class_id=e.class_id AND instrument_version=$2 ORDER BY created_at DESC,id DESC LIMIT 1) AS expert_label,
+   (SELECT rubric_version FROM pilot_labels WHERE user_id=u.id AND class_id=e.class_id AND instrument_version=$2 ORDER BY created_at DESC,id DESC LIMIT 1) AS expert_rubric_version,
    COALESCE(a.attempts,0)::int AS attempts,a.last_active FROM enrollments e JOIN users u ON u.id=e.user_id
    LEFT JOIN current_pretests p ON p.user_id=u.id
-   LEFT JOIN (SELECT a.user_id,count(*) AS attempts,max(a.created_at) AS last_active FROM attempts a JOIN exercises x ON x.id=a.exercise_id WHERE x.curriculum_version='simpus-web-2026-v1' GROUP BY a.user_id) a ON a.user_id=u.id
-   WHERE e.class_id=$1 ORDER BY u.name`,[classId]),
+   LEFT JOIN (SELECT a.user_id,count(*) AS attempts,max(a.created_at) AS last_active FROM attempts a JOIN exercises x ON x.id=a.exercise_id WHERE x.curriculum_version=$3 AND EXISTS(SELECT 1 FROM exercise_kc ek JOIN knowledge_components k ON k.id=ek.kc_id WHERE ek.exercise_id=x.id AND k.module=ANY($4::text[])) AND NOT EXISTS(SELECT 1 FROM exercise_kc ek JOIN knowledge_components k ON k.id=ek.kc_id WHERE ek.exercise_id=x.id AND NOT(k.module=ANY($4::text[]))) GROUP BY a.user_id) a ON a.user_id=u.id
+   WHERE e.class_id=$1 ORDER BY u.name`,[classId,PRETEST_INSTRUMENT_VERSION,CURRICULUM_VERSION,ACTIVE_MODULES]),
   db.query(`SELECT m.*,COALESCE(l.observations,0)::int AS observations FROM mastery_states m
    JOIN enrollments e ON e.user_id=m.user_id LEFT JOIN (SELECT user_id,kc_id,count(*) AS observations FROM mastery_log GROUP BY user_id,kc_id) l ON l.user_id=m.user_id AND l.kc_id=m.kc_id WHERE e.class_id=$1`,[classId]),
   getKCs(),

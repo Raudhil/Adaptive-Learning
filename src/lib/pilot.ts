@@ -1,6 +1,7 @@
 import { db, id, type DB } from "./db";
 import { HttpError } from "./auth";
 import { PRETEST_INSTRUMENT_VERSION } from "./seed-data";
+import { FEATURE_BOUNDS } from "./curriculum";
 import type { User, Level, TrainingRow, DatasetProvenance } from "./types";
 
 export async function managedClass(user:User,classId:string,tx:DB=db) {
@@ -42,7 +43,7 @@ export async function pilotDataset(kind:"real"|"simulation",classId?:string,tx:D
 }
 
 export async function validateTraining(rows:TrainingRow[],tx:DB):Promise<DatasetProvenance> {
- if(rows.some(row=>row.instrument_version!==PRETEST_INSTRUMENT_VERSION||row.features.length!==8))throw new HttpError(409,"Data latih tidak sesuai instrumen delapan fitur saat ini.");
+ if(rows.some(row=>row.instrument_version!==PRETEST_INSTRUMENT_VERSION||row.features.length!==FEATURE_BOUNDS.length))throw new HttpError(409,`Data latih tidak sesuai instrumen ${FEATURE_BOUNDS.length} fitur saat ini.`);
  const linked=rows.filter(row=>row.pilot_label_id);
  if(!linked.length)return {source:"manual",kind:"unverified",rubricVersions:[]};
  if(linked.length!==rows.length)throw new HttpError(400,"Pisahkan referensi pilot bertinjau dari data manual yang belum diverifikasi.");
@@ -59,7 +60,7 @@ export async function validateTraining(rows:TrainingRow[],tx:DB):Promise<Dataset
 }
 
 export async function effectiveTraining(rows:TrainingRow[],tx:DB) {
- rows=rows.filter(row=>row.instrument_version===PRETEST_INSTRUMENT_VERSION&&row.features.length===8);
+ rows=rows.filter(row=>row.instrument_version===PRETEST_INSTRUMENT_VERSION&&row.features.length===FEATURE_BOUNDS.length&&row.features.every((v,i)=>Number.isFinite(v)&&v>=FEATURE_BOUNDS[i][0]&&v<=FEATURE_BOUNDS[i][1]));
  const ids=rows.flatMap(row=>row.pilot_label_id?[row.pilot_label_id]:[]);
  if(!ids.length)return rows;
  const eligible=await eligibleLabels(tx,undefined,undefined,ids);

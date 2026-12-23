@@ -2,11 +2,41 @@
 
 Implementasi lokal SRS draf 0.1 (22 Oktober 2026). Next.js App Router + TypeScript, CodeMirror 6, PostgreSQL, KNN, BKT, dan Bayesian Network. Antarmuka Bahasa Indonesia; empat peran: mahasiswa, dosen, admin, peneliti.
 
-## Kurikulum aktif: SIMPUS-Mini (9 November 2026)
+## Cakupan pengembangan aktif: HTML (16 Desember 2026)
 
-25 KC H01-H05, C01-C09, J01-J11 memakai sumber dosen di `KC/`. Tersedia 50 materi dan 75 latihan independen (3 per KC); 66 latihan dinilai otomatis. C07-C09 masih praktik tanpa penilaian/BKT karena evaluator multi-viewport belum tersedia. H01 memakai pemeriksaan sumber asli, bukan metadata wrapper preview.
+Jalur belajar sementara hanya **H01-H05**: 5 KC HTML, 10 materi dan 15 latihan bawaan. Modul lain dinonaktifkan dari katalog, akses latihan, rekomendasi, penguasaan aktif, dan pretest. Data dan riwayatnya tetap disimpan. Konfigurasi cakupan berada di `src/lib/curriculum.ts`; Pola evaluasi H05 sudah diperluas ke H01-H04. KC pertama tetap mengikuti penguasaan dan kesiapan mahasiswa. Mulai ulang server yang masih berjalan agar view asesmen menggunakan versi HTML. Jika cakupan diperluas lagi, beri instrumen versi baru dan sesuaikan view `current_pretests`; jangan mencampur data latih antarversi.
 
-Pretest versi `simpus-mcq-v2` berisi 25 MCQ pada 3 modul dengan 8 fitur KNN. Data latih/instrumen lama tidak dipakai; tidak ada data pilot buatan. Pengguna lama mengerjakan pretest baru, sedangkan hasil lama tetap tersedia di `/history`. React/Next.js diarsipkan di luar jalur utama; keputusan ini perlu dicatat dalam revisi SRS.
+Pretest versi `simpus-html-mcq-v1` memakai 5 MCQ HTML yang sudah tersedia (satu per KC) dan 4 fitur KNN: skor HTML, waktu HTML, pengalaman, nilai prasyarat. Ini instrumen pengembangan yang belum divalidasi ahli; bukan instrumen penelitian final. Data latih versi 8/10 fitur tidak dipakai untuk instrumen ini. Tanpa referensi HTML yang cukup, sistem menggunakan aturan skor sementara dan mencatat metode tersebut. Asesmen lama tetap tersedia di `/history`. Pretest HTML yang baru tidak menimpa penguasaan HTML atau riwayat percobaan yang sudah ada.
+
+Katalog lengkap tetap tersimpan: 25 KC, 50 materi, dan 75 latihan versi aktif sesuai sumber dosen di `KC/`. `db:seed` tetap memasang katalog lengkap secara aditif; penyaringan cakupan dilakukan pada aplikasi. H01 memeriksa sumber asli, bukan metadata wrapper preview.
+
+### Rubrik evaluasi H01-H05: 60:20:20
+
+Semua 15 latihan HTML bawaan memakai bobot awal **correctness 60%, efisiensi 20%, kualitas kode 20%**, dengan skor indikator **1 / 0,5 / 0**. Skor komponen adalah rata-rata indikator; nilai akhir = `60 × rata-rata C + 20 × rata-rata E + 20 × rata-rata Q`. Nilai dibulatkan sesudah kontribusi dijumlahkan.
+
+| KC | Target correctness | Prasyarat |
+|---|---|---|
+| H01 | Kerangka dokumen, bahasa/encoding, title, penempatan konten | — |
+| H02 | Landmark, hierarki heading, label–kontrol, nama/konteks aksesibel | H01 |
+| H03 | Teks tautan, path relatif, resolusi tujuan | H01 |
+| H04 | Struktur tabel, header, pasangan data, caption/scope | H02 |
+| H05 | Form/pengiriman, kontrol/name/tipe, required, batas data/pilihan | H02 |
+
+Setiap soal memiliki satu KC utama. Label dinilai pada H02 dan disediakan sebagai pendukung H05. Heading/pembungkus navigasi bukan indikator H03; widget isi body bukan indikator H01. Efisiensi dan kualitas kode diperiksa pada bagian target: pengulangan, metadata/wrapper seperlunya, penulisan atribut dan format/indentasi. Efisiensi bukan runtime atau waktu pengerjaan. Kode awal tanpa upaya pada target mendapat 0. Penilaian tidak menjalankan PHP.
+
+Kontrak, indikator, instruksi, kode awal dan solusi berada di `src/lib/assessment/html-rubrics.ts`. Penilaian statis berada di `grade-html.ts`. ID latihan aktif memakai akhiran `-v2`. Seluruh 15 latihan bawaan menggunakan indikator versi 3, dari `h01-criteria-v3` sampai `h05-criteria-v3`. Mengubah instruksi atau membuat soal HTML baru memerlukan kontrak evaluator yang sesuai.
+
+H01 memeriksa pasangan tag pada kode asli, termasuk pembuka dan penutup berlebih yang diabaikan browser. Tanpa deklarasi charset di head, E2 bernilai 0. Tanpa lang dan charset, Q1 bernilai 0. Hasil menampilkan perhitungan dan jumlah tag yang perlu diperbaiki. Perubahan berlaku pada pengiriman baru dan mempertahankan bobot dosen serta nilai lama.
+
+H02–H05 memeriksa kode asli melalui `target-source.ts` dan `grade-targets.ts`. Hasil tes browser dilengkapi pemeriksaan ketepatan kode asli dari server. Rincian memuat jumlah pemeriksaan yang terpenuhi, skor dan kontribusi poin tiap indikator. Contoh kesalahan dan perhitungan tersedia dalam [panduan evaluasi](docs/html-kc-assessment.md).
+
+Halaman KC mahasiswa memuat nama, Uji Pemahaman, penjelasan dan pilihan latihan. Setelah pengiriman, workspace menampilkan nilai, tiga komponen dan rincian indikator. Dosen/admin mengelola rubrik melalui **Kelola konten → Konsep & rubrik → pilih H01-H05 → Bobot nilai evaluasi**. Definisi dan batas KC tampil bersama indikator. Bobot dapat diubah per KC dengan total wajib 100%; perubahan hanya berlaku untuk pengiriman berikutnya, dengan riwayat versi. Indikator tetap mengikuti evaluator.
+
+Bagian **Prasyarat belajar** terpisah dari bobot nilai: 0,9 menyatakan kekuatan pengaruh prasyarat dalam kesiapan belajar. Pembaruan penguasaan BKT tetap menggunakan observasi pertama per latihan dan aturan hint penuh. Observasi benar HTML mensyaratkan tes lulus dan correctness penuh. Nilai evaluasi /100 tidak langsung menjadi probabilitas BKT; pengiriman hanya memperbarui penguasaan KC utama. KNN rekomendasi selama latihan belum ditambahkan oleh perubahan ini.
+
+Migrasi menambahkan 15 latihan HTML v2 dan menandai v1 sebagai versi terdahulu tanpa menghapus percobaan, kode, penguasaan atau nilai historis. Versi indikator lama diarsipkan; versi baru dimulai dengan 60:20:20. Bobot yang telah disimpan untuk indikator v2 dipertahankan saat aplikasi dimulai ulang. Hasil penilaian disimpan dalam `attempts.context.assessment`, ditampilkan di detail mahasiswa bagi dosen dan disertakan dalam CSV attempts. Skema diperiksa juga pada koneksi yang tersimpan setelah pemuatan ulang kode.
+
+Lihat [definisi, indikator, batas dan alur penilaian HTML](docs/html-kc-assessment.md) untuk rincian. Rubrik dan level kesulitan awal masih memerlukan penelaahan ahli/pilot sebelum menjadi instrumen penelitian final.
 
 Rincian perubahan, bukti uji, pemetaan ID dan batas hasil: [Laporan implementasi KC25](docs/kc25-implementation-report.md). Proposal awal tetap tersedia sebagai dokumen desain historis.
 
@@ -52,9 +82,9 @@ Alur awal: dosen membuat kelas → membagikan kode → mahasiswa mendaftar dan b
 
 - Login email/password bcrypt, cookie httpOnly, CSRF Origin + header, pembatasan percobaan login, dan otorisasi API per peran.
 - Kelas adaptif atau kontrol; satu mahasiswa satu kelas eksperimen agar kelompok tidak tercampur.
-- Pretest tiga modul + profil pengalaman, normalisasi 8 fitur, weighted KNN atau fallback skor, audit tetangga, dan CV k ganjil melalui admin.
+- Pretest HTML + profil pengalaman, normalisasi 4 fitur, weighted KNN atau fallback skor, audit tetangga, dan CV k ganjil melalui admin.
 - Editor HTML/CSS/JS, autocomplete, pratinjau debounce 400 ms, konsol, draft server dan pemulihan lokal, hint bertingkat, tes DOM/JS.
-- 25 KC sesuai kurikulum dosen, 50 materi bersumber, 75 latihan independen pada HTML/CSS/JS. 22 KC siap penilaian otomatis; C07-C09 praktik saja. Instrumen tetap memerlukan validasi ahli/pilot. Katalog React lama dan riwayat disimpan, tidak menjadi jalur utama.
+- Cakupan aktif 5 KC HTML, 10 materi dan 15 latihan. Katalog lengkap 25 KC tetap tersimpan; modul lain dinonaktifkan sementara. Instrumen tetap memerlukan validasi ahli/pilot.
 - BKT hanya observasi pertama tiap latihan; hint penuh menghasilkan observasi salah. Riwayat menyimpan versi parameter. Bobot Q-matrix memakai fractional likelihood; perlu disepakati dalam metodologi.
 - BN noisy-AND dengan **inferensi eksak variable elimination** dan soft evidence BKT; readiness memakai probabilitas gabungan semua prasyarat. Graf menolak siklus.
 - Rekomendasi deterministik, diagnosis remedial, mode kontrol urutan tetap, serta log input, snapshot graf/latihan, dan versi model.

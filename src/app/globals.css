@@ -6,3 +6,27 @@
 @media(max-width:1150px){.sidebar{width:205px;padding-left:12px;padding-right:12px}.main-column{margin-left:205px}.main-content{padding:27px 23px}.topbar{padding:0 23px}.brand{font-size:20px}.learning-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.graph-list{grid-template-columns:repeat(3,minmax(0,1fr))}.auth-story{padding:45px 35px}.auth-story h1{font-size:40px}.feature-art{font-size:45px;padding:22px}.stats-grid{gap:12px}.stat-card{padding:18px}.workspace-grid{gap:12px}.panel-toolbar>span{display:none}}
 @media(max-width:800px){.sidebar{position:static;width:100%;padding:18px;gap:15px}.sidebar .nav-caption,.sidebar-foot{display:none}.sidebar nav{flex-direction:row;flex-wrap:wrap;gap:2px}.sidebar nav a{padding:8px 10px;font-size:11px}.sidebar nav a span{display:none}.sidebar .brand{font-size:19px}.sidebar .brand small{font-size:7px}.app-shell{display:block}.main-column{margin-left:0}.topbar{height:50px}.main-content{padding:26px 18px}.page-heading{align-items:start}.page-heading h1{font-size:26px}.page-heading>.badge{max-width:150px;white-space:normal}.stats-grid{grid-template-columns:1fr}.stat-card{padding:17px;display:grid;grid-template-columns:1fr auto;align-items:center}.stat-card strong,.stat-card .stat-word{grid-row:1/3;grid-column:2;margin:0}.stat-card p{grid-column:1}.module-grid,.workspace-grid,.detail-grid,.manager-grid{grid-template-columns:1fr}.feature-art{display:none}.feature-card{padding:25px}.learning-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.auth-layout{grid-template-columns:1fr}.auth-story{padding:26px;gap:25px}.auth-story>div:not(.brand),.auth-story>small{display:none}.auth-form-wrap{padding:35px 22px}.detail-grid>aside{position:static}.graph-list{grid-template-columns:repeat(2,minmax(0,1fr))}.content-list{max-height:260px}.prereq-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.risk-row{flex-wrap:wrap}.footer{padding:18px;font-size:10px}.footer span{display:none}.stepper{gap:6px}.stepper span{font-size:10px}.inline-form{align-items:stretch}.inline-form label{min-width:100%}.inline-form .button{width:100%}.section-heading{align-items:start}.results-grid .section-heading{flex-wrap:wrap}.card{padding:20px}.feature-card h2{font-size:23px}.editor-panel::before{content:"Editor lebih nyaman pada layar desktop ≥1280 px.";display:block;background:#fff8e8;padding:8px 12px;font-size:10px;color:#785520}}
 @media(max-width:450px){.learning-grid,.form-grid{grid-template-columns:1fr}.prereq-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.graph-list{grid-template-columns:1fr}.page-heading{flex-direction:column}.section-heading>a{white-space:nowrap}.topbar{font-size:10px}.button{white-space:normal}.tabs button{font-size:11px;padding:10px}.feature-card{padding:22px}.card{padding:17px}.lesson-card h3{min-height:auto}}
+
+.rubric-guide summary,.code-assessment summary{cursor:pointer;font-weight:600;line-height:1.7}
+.rubric-guide[open] summary{margin-bottom:16px}.rubric-guide li{margin:7px 0;font-size:13px}
+.code-assessment{border-top:1px solid var(--line);margin:20px 0;padding-top:20px}
+.code-assessment caption{text-align:left;color:var(--muted);font-size:12px;margin-bottom:8px}
+.code-assessment td small{display:block;margin-top:4px}
+.assessment-feedback{margin-top:16px;padding:14px 16px;border-left:3px solid #b56309;background:#fff9ef;border-radius:6px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.assessment-feedback ul{padding-left:20px;margin:6px 0 0}
+.assessment-feedback li+li{margin-top:4px}
+.rubric-indicator{overflow-wrap:anywhere}
+.code-assessment>details{margin:16px 0}.rubric-indicator{border-top:1px solid var(--line);padding:12px 0}
+.rubric-indicator p{margin:0}.rubric-indicator ul{margin:8px 0;padding-left:22px;font-size:12px}
+
+.kc-assessment{max-width:960px}.kc-test-overview{line-height:1.9;color:var(--muted);max-width:820px}
+.kc-rubric{border-top:1px solid var(--line);margin:24px 0;padding-top:24px}.kc-rubric h4{margin:22px 0 8px}
+.kc-rubric ul{padding-left:22px}.rubric-formula{background:#f3f8f6;border-radius:8px;padding:14px;font-size:13px;line-height:1.8}
+.kc-exercises{margin-top:24px}.kc-exercises .exercise-link:first-child{border-top:1px solid var(--line)}
+
+.kc-rubric-manager{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}
+.rubric-weights-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.prereq-row input:disabled{opacity:.45;background:#f2f4f6}
+@media(max-width:600px){.rubric-weights-grid{grid-template-columns:1fr}}
+
+.prereq-grid{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}

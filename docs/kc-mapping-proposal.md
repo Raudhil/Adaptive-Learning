@@ -4,7 +4,7 @@
 
 Tanggal proposal: **9 November 2026**; pembacaan sumber dimulai 8 November 2026. Status: **draf untuk pemeriksaan mahasiswa dan dosen pembimbing; belum disetujui untuk implementasi**.
 
-Dokumen ini hanya mengusulkan kurikulum, bobot, relasi prasyarat, dan asesmen. Tidak ada perubahan kode aplikasi, skema/data database, bank soal aktif, parameter, atau algoritma KNN, BKT, dan Bayesian Network (BN).
+Dokumen ini hanya mengusulkan kurikulum, bobot, relasi prasyarat, dan asesmen. Tidak ada perubahan kode aplikasi, skema/data database, bank soal aktif, parameter , atau algoritma KNN, BKT, dan Bayesian Network (BN).
 
 Panduan pemeriksaan: [ringkasan dan sumber](#1-kesimpulan-utama-dan-batas-analisis), [aturan bobot](#3-aturan-bobot-kesulitan-prasyarat-dan-evaluasi), [registri KC](#4-registri-kc-yang-direkomendasikan), [soal dan tes](#5-contoh-tugas-kriteria-keberhasilan-dan-rancangan-test-case), [perbandingan aplikasi](#6-validasi-terhadap-struktur-aplikasi-saat-ini), [kompatibilitas SRS](#7-kompatibilitas-terhadap-srs-dan-kebutuhan-evaluasi-teknis), [rekomendasi](#8-rekomendasi-perubahan-aplikasi-setelah-proposal-disetujui).
 

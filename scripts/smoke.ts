@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { hash } from "bcryptjs";
 import { mkdir,writeFile } from "node:fs/promises";
 import { db,closeDB } from "../src/lib/db";
-import { verifyUI } from "./verify-ui";
-import { pretestQuestions,defaultConfig } from "../src/lib/seed-data";
+import { verifyUI,verifyContentUI } from "./verify-ui";
+import { pretestQuestions,defaultConfig,seedSolutions } from "../src/lib/seed-data";
 const origin="http://localhost:3107";
 const password=randomBytes(20).toString("hex");
 process.env.LOCAL_DB_PATH=path.join(process.cwd(),".tmp","smoke-"+Date.now(),"postgres");
@@ -82,16 +82,33 @@ async function main(){
  await call("student","model-params","GET",undefined,403);
  const course=await call("lecturer","classes","POST",{name:"Kelas Uji Adaptif",mode:"adaptive"},201);
  await call("student","classes/join","POST",{code:course.join_code});
- await call("student","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer])),times:[10,10,10],experience:3,prerequisite:null});
- await call("student","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer])),times:[10,10,10],experience:3,prerequisite:null},409);
- const mastery=await call("student","mastery");assert.equal(mastery.states.length,25);
+ await call("student","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer])),times:[10],experience:3,prerequisite:null});
+ await call("student","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer])),times:[10],experience:3,prerequisite:null},409);
+ const mastery=await call("student","mastery");assert.equal(mastery.states.length,5);
  const ex=(await call("student","exercises"))[0];
  const draft=await call("student",`drafts?exercise_id=${ex.id}`);assert.ok(draft.code);
  await call("student","drafts","PUT",{exercise_id:ex.id,code:ex.starter_code});
  await call("student","hints","POST",{exercise_id:ex.id});
- const attempt=await call("student","attempts","POST",{exercise_id:ex.id,code:ex.starter_code,tests_result:ex.tests.map((t:any)=>({id:t.id,passed:true})),selection:"manual"});assert.equal(attempt.is_first,true);
+ const attempt=await call("student","attempts","POST",{exercise_id:ex.id,code:seedSolutions[ex.id],tests_result:ex.tests.map((t:any)=>({id:t.id,passed:true})),selection:"manual"});assert.equal(attempt.is_first,true);
  const again=await call("student","attempts","POST",{exercise_id:ex.id,code:ex.starter_code,tests_result:ex.tests.map((t:any)=>({id:t.id,passed:false})),selection:"manual"});assert.equal(again.is_first,false);assert.deepEqual(again.mastery,[]);
  const analytics=await call("lecturer",`classes/${course.id}/analytics`);assert.equal(analytics.students.length,1);assert.equal(analytics.students[0].attempts,2);
+ const h05=(await call("student","exercises")).find((e:any)=>e.id==="simpus-h05-1-v2");
+ await call("student",`drafts?exercise_id=${h05.id}`);
+ const minifiedH05={...seedSolutions[h05.id],html:seedSolutions[h05.id].html.replace(/\n\s*/g,"")};
+ const weighted=await call("student","attempts","POST",{exercise_id:h05.id,code:minifiedH05,tests_result:h05.tests.map((t:any)=>({id:t.id,passed:true})),selection:"manual",assessment:{total:999}});
+ assert.equal(weighted.assessment.total,90);assert.deepEqual(weighted.assessment.components.map((c:any)=>c.weight),[60,20,20]);
+ const detail=await call("lecturer",`classes/${course.id}/students/${studentAccount.id}`);
+ assert.equal(detail.attempts[0].context.assessment.total,90);
+ await call("student","kc/H05/rubric","GET",undefined,403);
+ await call("researcher","kc/H05/rubric","GET",undefined,403);
+ for(const kcId of ["H01","H02","H03","H04","H05"]){const config=await call("lecturer",`kc/${kcId}/rubric`);assert.deepEqual(config.weights,{correctness:60,efficiency:20,quality:20});}
+ const rubric=await call("lecturer","kc/H05/rubric");
+ await call("lecturer","kc/H05/rubric","PUT",{weights:{correctness:80,efficiency:20,quality:20},expected_version:rubric.version},400);
+ const updatedRubric=await call("lecturer","kc/H05/rubric","PUT",{weights:{correctness:80,efficiency:10,quality:10},expected_version:rubric.version});
+ const newGrade=await call("student","attempts","POST",{exercise_id:h05.id,code:minifiedH05,tests_result:h05.tests.map((t:any)=>({id:t.id,passed:true})),selection:"manual"});
+ assert.equal(newGrade.assessment.total,95);assert.equal(newGrade.assessment.version,updatedRubric.version);
+ await call("lecturer","kc/H05/rubric","PUT",{weights:rubric.weights,expected_version:rubric.version},409);
+ await call("lecturer","kc/H05/rubric","PUT",{weights:rubric.weights,expected_version:updatedRubric.version});
  await call("student",`classes/${course.id}/analytics`,"GET",undefined,403);
  await call("researcher","model-params","GET",undefined,403);
  await call("lecturer","kc","PUT",{id:"SMOKE",code:"SMOKE",name:"Konsep uji",module:"HTML",position:99,prerequisites:[{id:"H01",weight:.9}]});
@@ -109,15 +126,18 @@ async function main(){
  assert.equal((await call("admin","model-params")).active.version,"smoke-v2");
  const today=new Date().toISOString().slice(0,10),query=`export?class_id=${course.id}&from=${today}&to=${today}`;
  const csv=await call("researcher",query);assert.ok(csv.includes("participant"));assert.ok(!csv.includes("student@smoke.test"));assert.ok(!csv.includes("Mahasiswa Uji"));assert.ok(csv.split("\r\n").length>1);
+ assert.ok(csv.includes("evaluation_0_100"));assert.ok(csv.includes("h05-60-20-20-v3"));assert.ok(csv.includes("h05-criteria-v3"));
  for(const kind of ["pretest","recommendations"]){const exportCsv=await call("researcher",query+"&kind="+kind);assert.ok(exportCsv.split("\r\n").length>1);assert.ok(!exportCsv.includes("student@smoke.test"));}
  await call("student","consent","PUT",{consent:false});assert.equal((await call("researcher",query)).split("\r\n").length,1);
- for(const [role,pages] of Object.entries({student:["/dashboard","/learn","/learn/H01","/exercise/simpus-h01-1-v1","/pretest"],lecturer:["/classes","/content"],admin:["/settings"],researcher:["/research"]}))for(const p of pages){const r=await fetch(origin+p,{headers:{Cookie:cookies[role]},redirect:"manual"});assert.equal(r.status,200,`${role} ${p}`);const html=await r.text();assert.ok(!html.includes('"digest":"'),`SSR error ${p}`);}
+ for(const [role,pages] of Object.entries({student:["/dashboard","/learn","/learn/H01","/exercise/simpus-h01-1-v2","/pretest"],lecturer:["/classes","/content"],admin:["/settings"],researcher:["/research"]}))for(const p of pages){const r=await fetch(origin+p,{headers:{Cookie:cookies[role]},redirect:"manual"});assert.equal(r.status,200,`${role} ${p}`);const html=await r.text();assert.ok(!html.includes('"digest":"'),`SSR error ${p}`);}
  const worker=await fetch(origin+"/sandbox-worker.js");assert.ok(worker.headers.get("content-security-policy")?.includes("connect-src 'none'"));
  await call("browserStudent","auth/register","POST",{email:"browser@smoke.test",name:"Browser Fixture",password,role:"student",consent:false},201);
  await call("browserStudent","classes/join","POST",{code:course.join_code});
+ await verifyContentUI(origin,cookies.lecturer);
  await verifyUI(origin,cookies.browserStudent);
- const pending=(await call("browserStudent","exercises")).find((e:any)=>e.kcs[0].id==="C07");
- await call("browserStudent","attempts","POST",{exercise_id:pending.id,code:pending.starter_code,tests_result:[{id:"forged",passed:true}],selection:"manual"},409);
+ await call("browserStudent","drafts?exercise_id=simpus-c01-1-v1","GET",undefined,404);
+ await call("browserStudent","hints","POST",{exercise_id:"simpus-j01-1-v1"},404);
+ await call("browserStudent","attempts","POST",{exercise_id:"simpus-c07-1-v1",code:{html:"",css:"",js:""},tests_result:[{id:"forged",passed:true}],selection:"manual"},404);
  const catalog=await call("browserStudent","kc");
  for(const kc of catalog){const response=await fetch(origin+"/learn/"+kc.id,{headers:{Cookie:cookies.browserStudent}});assert.equal(response.status,200);const html=await response.text();assert.ok(!html.includes('"digest":"'),kc.id);}
  await call("student","auth/logout","POST");await call("student","mastery","GET",undefined,401);

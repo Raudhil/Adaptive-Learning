@@ -9,7 +9,7 @@ import { db,transaction,json,closeDB } from "../src/lib/db";
 import { installCurriculum } from "../src/lib/curriculum-install";
 import { seedKCs as legacyKCs, seedExercises as legacyExercises, defaultConfig as legacyConfig } from "../src/lib/legacy-seed-data";
 import { seedKCs,seedExercises,pretestQuestions,defaultConfig } from "../src/lib/seed-data";
-import { getKCs,getExercises } from "../src/lib/content";
+import { getKCs,getExercises,getMaterials } from "../src/lib/content";
 import { submitPretest,recordAttempt,hasPretest } from "../src/lib/learning";
 import { effectiveTraining } from "../src/lib/pilot";
 import { trainingSchema } from "../src/lib/validation";
@@ -44,29 +44,54 @@ test("KC25 migration preserves legacy evidence, isolates instruments and refuses
   assert.deepEqual((await db.query("SELECT * FROM mastery_states")).rows,before.states);
   assert.deepEqual((await db.query("SELECT * FROM mastery_log")).rows,before.logs);
   assert.deepEqual((await db.query("SELECT * FROM pretest_results")).rows,before.pretests);
-  assert.equal((await getKCs()).length,25);assert.equal((await getExercises()).length,75);
+  assert.equal((await getKCs()).length,5);assert.equal((await getExercises()).length,15);
+  assert.deepEqual((await getKCs()).map(k=>k.id),["H01","H02","H03","H04","H05"]);
+  assert.equal((await getMaterials()).length,10);
+  assert.ok((await getExercises()).every(e=>e.kcs.every(k=>k.id.startsWith("H"))));
   assert.equal((await db.query("SELECT count(*)::int AS n FROM materials m JOIN knowledge_components k ON k.id=m.kc_id WHERE k.curriculum_version=$1",[CURRICULUM_VERSION])).rows[0].n,50);
   await transaction(installCurriculum);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM exercises")).rows[0].n,76);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM model_params")).rows[0].n,2);
+  // A multi-KC exercise must not bypass the scope by retaining only its HTML link.
+  await db.query("INSERT INTO exercises(id,title,instructions,starter_code,difficulty,hints,curriculum_version) VALUES('mixed','Mixed fixture','HTML plus CSS','{}',.5,'[]',$1)",[CURRICULUM_VERSION]);
+  await db.query("INSERT INTO exercise_kc(exercise_id,kc_id,weight) VALUES('mixed','H01',.5),('mixed','C01',.5)");
+  assert.equal((await getExercises()).some(e=>e.id==="mixed"),false);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM exercise_kc WHERE exercise_id='mixed'")).rows[0].n,2);
   assert.equal(await hasPretest("student"),false,"old pretest is not a current assessment");
   const answers=Object.fromEntries(pretestQuestions.map(q=>[q.id,(q.answer+1)%4]));
-  const result=await submitPretest("student",answers,[10,10,10],1,null);assert.equal(result.method,"score-fallback");
+  const result=await submitPretest("student",answers,[10],1,null);assert.equal(result.method,"score-fallback");
   assert.equal((await db.query("SELECT count(*)::int AS n FROM pretest_results WHERE user_id='student'")).rows[0].n,2);
   assert.equal((await db.query("SELECT p_learned FROM mastery_states WHERE kc_id='H1'")).rows[0].p_learned,.97);
   assert.equal((await db.query("SELECT p_learned FROM mastery_states WHERE kc_id='H01'")).rows[0].p_learned,.2);
   const pending=seedExercises.find(e=>e.kcs[0].id==="C07")!;
-  await assert.rejects(()=>recordAttempt("student",{exercise_id:pending.id,code:pending.starter_code,tests_result:[],selection:"manual"}),/ditunda|belum siap/);
+  await assert.rejects(()=>recordAttempt("student",{exercise_id:pending.id,code:pending.starter_code,tests_result:[],selection:"manual"}),/kurikulum aktif/);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM mastery_log")).rows[0].n,1);
   const oldTraining={id:"old",features:new Array(10).fill(0),label:"pemula" as const};
   assert.equal(trainingSchema.safeParse([oldTraining]).success,false);
   assert.deepEqual(await effectiveTraining([oldTraining],db),[]);
-  assert.equal(trainingSchema.safeParse([{...oldTraining,features:[0,0,0,10,10,10,1,50],instrument_version:PRETEST_INSTRUMENT_VERSION}]).success,true);
+  assert.equal(trainingSchema.safeParse([{...oldTraining,features:[0,10,1,50],instrument_version:PRETEST_INSTRUMENT_VERSION}]).success,true);
+  const previousHtmlJsInstrument={id:"previous",features:[0,0,0,10,10,10,1,50],label:"pemula" as const,instrument_version:"simpus-mcq-v2"};
+  assert.equal(trainingSchema.safeParse([previousHtmlJsInstrument]).success,false);
+  assert.deepEqual(await effectiveTraining([previousHtmlJsInstrument],db),[]);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM mastery_states WHERE user_id='student' AND kc_id LIKE 'C%'")).rows[0].n,0);
+  assert.ok((await db.query("SELECT inputs FROM recommendations WHERE user_id='student'")).rows.every(r=>r.inputs.kcSnapshot.length===5&&r.inputs.exerciseSnapshot.length===15));
+  // Rescoping never overwrites mastery or erases an earlier assessment, even for shared HTML IDs.
+  await db.query("INSERT INTO users(id,email,name,role,password_hash) VALUES('returning','returning@fixture.local','Returning','student','test')");
+  await db.query("INSERT INTO enrollments(user_id,class_id) VALUES('returning','c')");
+  await db.query("INSERT INTO mastery_states(user_id,kc_id,p_learned,readiness) VALUES('returning','H01',.88,1),('returning','C01',.79,.6)");
+  await db.query("INSERT INTO pretest_results(user_id,features,answers,knn_label,neighbors,model_version,method,instrument_version) VALUES('returning','{}','{}','mahir','[]','previous','score-fallback','simpus-mcq-v2')");
+  assert.equal(await hasPretest("returning"),false);
+  await submitPretest("returning",answers,[10],1,null);
+  assert.equal((await db.query("SELECT p_learned FROM mastery_states WHERE user_id='returning' AND kc_id='H01'")).rows[0].p_learned,.88);
+  assert.equal((await db.query("SELECT p_learned FROM mastery_states WHERE user_id='returning' AND kc_id='C01'")).rows[0].p_learned,.79);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM pretest_results WHERE user_id='returning'")).rows[0].n,2);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM kc_version_mapping")).rows[0].n,22);
  }finally{await closeDB();}
 });
 
 test("Source parsing and graph contracts measure the submitted source rather than preview repair",()=>{
+ assert.equal(pretestQuestions.length,5);
+ assert.ok(pretestQuestions.every(q=>q.module==="HTML"));
  const malformed=analyzeSource({html:"<h1>SIMPUS-Mini</h1>",css:"",js:""});
  assert.equal(malformed.html.tags.html[0].explicit,false);
  assert.ok(malformed.html.errors.length>0);

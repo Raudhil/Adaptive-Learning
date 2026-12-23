@@ -128,4 +128,14 @@ DO $$ BEGIN
  END IF;
 END $$;
 CREATE OR REPLACE VIEW current_pretests AS
- SELECT * FROM pretest_results WHERE instrument_version='simpus-mcq-v2';
+ SELECT * FROM pretest_results WHERE instrument_version='simpus-html-mcq-v1';
+
+-- Each weight change is a new version; attempt snapshots are never recalculated.
+CREATE TABLE IF NOT EXISTS kc_assessment_rubrics (
+ version text PRIMARY KEY, kc_id text NOT NULL REFERENCES knowledge_components(id),
+ criteria_version text NOT NULL, weights jsonb NOT NULL CHECK(jsonb_typeof(weights)='object'),
+ created_by text NOT NULL REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now(),
+ active boolean NOT NULL DEFAULT true
+);
+CREATE UNIQUE INDEX IF NOT EXISTS kc_assessment_one_active ON kc_assessment_rubrics(kc_id) WHERE active;
+ALTER TABLE exercises ADD COLUMN IF NOT EXISTS superseded_by text REFERENCES exercises(id);

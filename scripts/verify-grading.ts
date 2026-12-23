@@ -4,7 +4,7 @@ import { chromium } from "@playwright/test";
 import { createServer } from "node:http";
 import { mkdir,writeFile } from "node:fs/promises";
 import { GET } from "../src/app/sandbox-worker.js/route";
-import { curriculumExercises, curriculumSolutions } from "../src/lib/curriculum-exercises";
+import { seedExercises as curriculumExercises,seedSolutions as curriculumSolutions } from "../src/lib/seed-data";
 async function main(){
  const bundle=await build({entryPoints:["scripts/grading-browser-entry.ts"],bundle:true,write:false,format:"iife",globalName:"Grading",platform:"browser",banner:{js:"var process={env:{},emitWarning:()=>{}};"},define:{"process.env.NODE_ENV":'"production"'}});
  const worker=await GET().text();
@@ -41,7 +41,7 @@ async function main(){
    if(!correct||!rejected)failures.push({id:ex.id,correct,rejected,good,bad});
   }
   const mutants=[
-   ["simpus-h01-1-v1",{html:"<h1>SIMPUS-Mini</h1>",css:"",js:""}],
+   ["simpus-h01-1-v2",{html:"<h1>SIMPUS-Mini</h1>",css:"",js:""}],
    ["simpus-j01-1-v1",{html:"",css:"",js:"window.nilaiStok=()=>20000;"}],
    ["simpus-j02-1-v1",{html:"",css:"",js:"window.jumlahTersedia=()=>2;"}],
    ["simpus-j03-2-v1",{html:"",css:"",js:"let n=0;window.buatPenghitung=()=>()=>++n;"}],

@@ -2,6 +2,7 @@
 import { useEffect,useState } from "react";
 import Link from "next/link";
 import { api } from "./api";
+import { AssessmentBreakdown } from "./code-assessment";
 import { levelNames,purposeNames,dataKindNames,methodNames } from "@/lib/labels";
 import type { studentDetail } from "@/lib/analytics";
 
@@ -18,7 +19,8 @@ export function StudentDetail({initial}:{initial:Detail}){
  const modules=p?.audit?.modules??["HTML","CSS","JavaScript"];
  const history=data.history.filter(h=>h.kc_id===kc).slice().reverse();
  const observations=data.states.find(s=>s.kc_id===kc)?.observations??0;
- const points=[...(initialProbability!==undefined?[initialProbability]:[]),...history.map(h=>h.p_after)];
+ const kcInitial=p?.audit?.initialMastery?.[kc]??initialProbability;
+ const points=[...(kcInitial!==undefined?[kcInitial]:[]),...history.map(h=>h.p_after)];
  const coords=points.map((value,index)=>`${45+index*500/Math.max(1,points.length-1)},${165-value*140}`).join(" ");
 
  return <>
@@ -32,10 +34,10 @@ export function StudentDetail({initial}:{initial:Detail}){
   </div>
   <section className="card"><h2>Pretest & dasar penentuan level</h2>{p?<>
    <p>Disimpan {date(p.created_at)} · model <strong>{p.model_version}</strong> · instrumen <strong>{p.instrument_version}</strong></p>
-   <p className="muted">Label ini adalah titik awal, bukan nilai akhir atau label yang otomatis naik sesudah latihan. Penguasaan awal {initialProbability===undefined?"tidak tercatat":percent(initialProbability)} diterapkan ke seluruh konsep pada versi global.</p>
+   <p className="muted">Label ini menentukan titik awal pada cakupan asesmen. Perkiraan awal {initialProbability===undefined?"tidak tercatat":percent(initialProbability)} digunakan untuk konsep yang belum memiliki progres. Penguasaan yang sudah tersimpan tetap dipertahankan; grafik menggunakan nilai awal per konsep yang tercatat.</p>
    <div className="table-scroll"><table><thead><tr><th>Modul</th><th>Skor awal</th><th>Waktu pretest</th></tr></thead><tbody>{modules.map((module:string,i:number)=><tr key={module}><th>{module}</th><td>{percent((p.features.scores??raw)[i]??0)}</td><td>{Math.round(raw[i+modules.length]??0)} detik</td></tr>)}</tbody></table></div>
    <p className="small-text">Pengalaman: {raw[modules.length*2]??"—"}/5 · Nilai prasyarat: {p.features.prerequisiteMissing?"tidak diberikan; fitur netral 50":raw[modules.length*2+1]??"—"}</p>
-   {p.method==="score-fallback"?<p className="notice">Data referensi belum mencapai syarat model. Level ditentukan oleh rata-rata skor tiga modul dengan aturan sementara{p.audit?.fallbackThresholds?`: menengah mulai ${percent(p.audit.fallbackThresholds.intermediate)}, mahir mulai ${percent(p.audit.fallbackThresholds.advanced)}`:" pada versi model tersebut"}. Angka ini bukan rubrik penelitian yang otomatis disahkan.</p>:<p className="notice">Level ditentukan dari tetangga referensi terdekat. Sumber referensi: {dataKindNames[p.audit?.dataset?.kind??"unverified"]}. {p.audit?.dataset?.rubricVersions?.length?`Versi rubrik: ${p.audit.dataset.rubricVersions.join(", ")}.`:""}</p>}
+   {p.method==="score-fallback"?<p className="notice">Data referensi belum mencapai syarat model. Level ditentukan oleh skor modul pada instrumen yang digunakan dengan aturan sementara{p.audit?.fallbackThresholds?`: menengah mulai ${percent(p.audit.fallbackThresholds.intermediate)}, mahir mulai ${percent(p.audit.fallbackThresholds.advanced)}`:" pada versi model tersebut"}. Angka ini bukan rubrik penelitian yang otomatis disahkan.</p>:<p className="notice">Level ditentukan dari tetangga referensi terdekat. Sumber referensi: {dataKindNames[p.audit?.dataset?.kind??"unverified"]}. {p.audit?.dataset?.rubricVersions?.length?`Versi rubrik: ${p.audit.dataset.rubricVersions.join(", ")}.`:""}</p>}
    <details><summary>Jawaban pretest & audit klasifikasi</summary>
     {p.audit?.questions?.length?<div className="table-scroll"><table><thead><tr><th>Soal</th><th>Jawaban mahasiswa</th><th>Hasil</th></tr></thead><tbody>{p.audit.questions.map((q:any)=><tr key={q.id}><td className="wrap-cell">{q.module}: {q.question}</td><td className="wrap-cell">{q.options[p.answers[q.id]]??"Tidak ada"}</td><td>{p.answers[q.id]===q.answer?"Benar":"Salah"}</td></tr>)}</tbody></table></div>:<p>Snapshot soal belum tersedia untuk catatan lama ini.</p>}
     <p>Referensi efektif saat klasifikasi: {p.audit?.effectiveTrainingIds?.length??"tidak tercatat"} · k: {p.audit?.k??"lihat versi model"} · minimum referensi: {p.audit?.minTraining??"lihat versi model"}</p>
@@ -52,6 +54,7 @@ export function StudentDetail({initial}:{initial:Detail}){
     <p>{attempt.is_first?attempt.context?.fullHint?"Hint penuh: observasi BKT salah meskipun tes lulus.":"Pengiriman pertama memperbarui BKT sesuai hasil tes.":"Pengulangan dicatat, tanpa pembaruan BKT lagi."}</p>
     {changes.map(change=><p key={change.id}>{change.kc_id}: {percent(change.p_before)} → <strong>{percent(change.p_after)}</strong> · {change.observed_correct?"observasi benar":"observasi salah"}</p>)}
     <ul>{attempt.tests_result.map((result:any)=><li key={result.id}>{result.passed?"Lulus":"Gagal"} · {snapshot?.tests?.find((t:any)=>t.id===result.id)?.description??result.id}{result.error?`: ${result.error}`:""}</li>)}</ul>
+    <AssessmentBreakdown assessment={attempt.context?.assessment}/>
     {(["html","css","js"] as const).map(language=><div key={language}><h3>{language.toUpperCase()}</h3><pre className="submitted-code">{attempt.code[language]||"(kosong)"}</pre></div>)}
    </details>;})}
    {!data.attempts.length&&<p className="muted">Belum ada jawaban yang dikirim.</p>}

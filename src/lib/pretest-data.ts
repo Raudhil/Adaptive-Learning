@@ -1,5 +1,6 @@
-/** Draft jobsheet-aligned MCQ instrument; expert validation remains required. */
-export const pretestQuestions=[
+import { PRETEST_MODULES } from "./curriculum";
+/** Full draft catalog is preserved; only modules in the development scope are served. */
+export const allPretestQuestions=[
   {
     "id": "h01",
     "module": "HTML",
@@ -326,3 +327,4 @@ export const pretestQuestions=[
     "answer": 0
   }
 ];
+export const pretestQuestions=allPretestQuestions.filter(q=>PRETEST_MODULES.some(module=>module===q.module));

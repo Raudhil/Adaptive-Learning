@@ -22,3 +22,13 @@ export type ModelConfig = {
   recentSessions: number; failureThreshold: number; inactiveDays: number;
 };
 export type TestResult = { id: string; passed: boolean; error?: string };
+export type IndicatorScore = 0 | 0.5 | 1;
+export type AssessmentComponent = "correctness" | "efficiency" | "quality";
+export type RubricWeights = Record<AssessmentComponent,number>;
+export type RubricConfig = { version:string;criteria_version:string;weights:RubricWeights;created_at?:string|null };
+export type RubricIndicator = { id:string; title:string; description:string };
+export type IndicatorAssessment = RubricIndicator & { score:IndicatorScore; checks:{description:string;passed:boolean}[] };
+export type CodeAssessment = {
+ version:string; criteria_version?:string; kc_id:string; source:"server-static-analysis"; total:number;
+ components:{key:AssessmentComponent;label:string;weight:number;score:number;points:number;indicators:IndicatorAssessment[]}[];
+};

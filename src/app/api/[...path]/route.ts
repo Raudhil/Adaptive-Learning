@@ -4,13 +4,15 @@ import { hash, compare } from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { db, id, json, transaction } from "@/lib/db";
 import { requireUser,checkMutation,createSession,destroySession,checkRateLimit,HttpError } from "@/lib/auth";
-import { getKCs,getExercises,getConfig } from "@/lib/content";
+import { getKCs,getExercises,getMaterials,getConfig } from "@/lib/content";
 import { submitPretest,recordAttempt,buildRecommendation,hasPretest,studentContext } from "@/lib/learning";
 import { validateDAG } from "@/lib/adaptive/bayes-net";
 import { selectK } from "@/lib/adaptive/knn";
-import { configSchema,kcSchema,exerciseSchema,materialSchema,codeSchema,trainingSchema } from "@/lib/validation";
+import { configSchema,kcSchema,exerciseSchema,materialSchema,codeSchema,trainingSchema,rubricWeightsSchema } from "@/lib/validation";
+import { getRubricConfig,rubricHistory,saveRubric } from "@/lib/assessment/rubric-config";
+import { isHtmlKC } from "@/lib/assessment/html-rubrics";
 import { pretestQuestions } from "@/lib/seed-data";
-import { CURRICULUM_VERSION,PRETEST_INSTRUMENT_VERSION } from "@/lib/curriculum";
+import { ACTIVE_MODULES,CURRICULUM_VERSION,PRETEST_INSTRUMENT_VERSION,PRETEST_MODULES } from "@/lib/curriculum";
 import { pseudonym,toCSV } from "@/lib/export";
 import { roleHomePath } from "@/lib/roles";
 import { classAnalytics,studentDetail } from "@/lib/analytics";
@@ -57,8 +59,8 @@ async function handle(request:Request,context:Context) {
    await requireUser(["student"]);
    const [pretests,states,attempts]=await Promise.all([
     db.query("SELECT instrument_version,knn_label,created_at FROM pretest_results WHERE user_id=$1 AND instrument_version<>$2 ORDER BY created_at DESC",[user.id,PRETEST_INSTRUMENT_VERSION]),
-    db.query("SELECT m.*,k.code,k.name FROM mastery_states m JOIN knowledge_components k ON k.id=m.kc_id WHERE m.user_id=$1 AND k.curriculum_version<>$2 ORDER BY k.position",[user.id,CURRICULUM_VERSION]),
-    db.query("SELECT a.id,a.code,a.passed,a.created_at,e.title FROM attempts a JOIN exercises e ON e.id=a.exercise_id WHERE a.user_id=$1 AND e.curriculum_version<>$2 ORDER BY a.created_at DESC",[user.id,CURRICULUM_VERSION])
+    db.query("SELECT m.*,k.code,k.name FROM mastery_states m JOIN knowledge_components k ON k.id=m.kc_id WHERE m.user_id=$1 AND (k.curriculum_version<>$2 OR NOT(k.module=ANY($3::text[]))) ORDER BY k.position",[user.id,CURRICULUM_VERSION,ACTIVE_MODULES]),
+    db.query("SELECT a.id,a.code,a.passed,a.created_at,e.title FROM attempts a JOIN exercises e ON e.id=a.exercise_id WHERE a.user_id=$1 AND (e.curriculum_version<>$2 OR e.superseded_by IS NOT NULL OR EXISTS(SELECT 1 FROM exercise_kc x JOIN knowledge_components k ON k.id=x.kc_id WHERE x.exercise_id=e.id AND NOT(k.module=ANY($3::text[])))) ORDER BY a.created_at DESC",[user.id,CURRICULUM_VERSION,ACTIVE_MODULES])
    ]);return ok({pretests:pretests.rows,states:states.rows,attempts:attempts.rows});
   }
   if (route==="consent"&&method==="PUT") {
@@ -70,7 +72,7 @@ async function handle(request:Request,context:Context) {
   }
   if (route==="pretest"&&method==="POST") {
    await requireUser(["student"]);
-   const input=z.object({answers:z.record(z.string(),z.number().int().min(0).max(3)),times:z.array(z.number().min(0).max(1800)).length(3),experience:z.number().int().min(1).max(5),prerequisite:z.number().min(0).max(100).nullable()}).parse(await body(request));
+   const input=z.object({answers:z.record(z.string(),z.number().int().min(0).max(3)),times:z.array(z.number().min(0).max(1800)).length(PRETEST_MODULES.length),experience:z.number().int().min(1).max(5),prerequisite:z.number().min(0).max(100).nullable()}).parse(await body(request));
    return ok(await submitPretest(user.id,input.answers,input.times,input.experience,input.prerequisite));
   }
   if (route==="recommendation"&&method==="GET") {await requireUser(["student"]);return ok(await transaction(tx=>buildRecommendation(user.id,tx)));}
@@ -81,7 +83,8 @@ async function handle(request:Request,context:Context) {
   }
   if (route==="mastery"&&method==="GET") {
    await requireUser(["student"]);
-   const [{rows:states},{rows:history}]=await Promise.all([db.query("SELECT m.*,k.assessment_ready FROM mastery_states m JOIN knowledge_components k ON k.id=m.kc_id WHERE m.user_id=$1 AND k.curriculum_version=$2",[user.id,CURRICULUM_VERSION]),db.query("SELECT l.kc_id,l.p_before,l.p_after,l.created_at FROM mastery_log l JOIN knowledge_components k ON k.id=l.kc_id WHERE l.user_id=$1 AND k.curriculum_version=$2 ORDER BY l.created_at DESC LIMIT 100",[user.id,CURRICULUM_VERSION])]);
+   const ids=(await getKCs()).map(k=>k.id);
+   const [{rows:states},{rows:history}]=await Promise.all([db.query("SELECT m.*,k.assessment_ready FROM mastery_states m JOIN knowledge_components k ON k.id=m.kc_id WHERE m.user_id=$1 AND k.id=ANY($2::text[])",[user.id,ids]),db.query("SELECT l.kc_id,l.p_before,l.p_after,l.created_at FROM mastery_log l WHERE l.user_id=$1 AND l.kc_id=ANY($2::text[]) ORDER BY l.created_at DESC LIMIT 100",[user.id,ids])]);
    const {values}=await getConfig();
    return ok({states,history,masteryThreshold:values.masteryThreshold,readinessThreshold:values.readinessThreshold});
   }
@@ -162,8 +165,18 @@ async function handle(request:Request,context:Context) {
    await requireUser(["admin"]);const kind=z.enum(["real","simulation"]).parse(url.searchParams.get("kind")??"real");
    return ok(await pilotDataset(kind,url.searchParams.get("class_id")||undefined));
   }
+  if(path.length===3&&path[0]==="kc"&&path[2]==="rubric"){
+   await requireUser(["lecturer","admin"]);
+   if(!isHtmlKC(path[1])||!(await getKCs()).some(k=>k.id===path[1]))throw new HttpError(404,"Rubrik penilaian belum tersedia untuk KC ini.");
+   if(method==="GET")return ok({...await getRubricConfig(path[1]),history:await rubricHistory(path[1])});
+   if(method==="PUT"){
+    const input=z.object({weights:rubricWeightsSchema,expected_version:z.string().min(1).max(120)}).parse(await body(request));
+    return ok(await transaction(async tx=>({...await saveRubric(path[1],input.weights,input.expected_version,user.id,tx),history:await rubricHistory(path[1],tx)})));
+   }
+   throw new HttpError(405,"Metode tidak didukung.");
+  }
   if (["kc","exercises","materials"].includes(route)) {
-   if (method==="GET") return ok(route==="kc"?await getKCs():route==="exercises"?(await getExercises()).map(e=>user.role==="student"?{...e,hints:e.hints.map(()=>"Petunjuk tersedia melalui tombol hint.")}:e):(await db.query("SELECT m.* FROM materials m JOIN knowledge_components k ON k.id=m.kc_id WHERE k.curriculum_version=$1 ORDER BY m.kc_id,m.title",[CURRICULUM_VERSION])).rows);
+   if (method==="GET") return ok(route==="kc"?await getKCs():route==="exercises"?(await getExercises()).map(e=>user.role==="student"?{...e,hints:e.hints.map(()=>"Petunjuk tersedia melalui tombol hint.")}:e):await getMaterials());
    await requireUser(["lecturer","admin"]);
    if (method==="DELETE") {
     const {id:target}=z.object({id:z.string().min(1)}).parse(await body(request));
@@ -178,6 +191,7 @@ async function handle(request:Request,context:Context) {
      if (route==="kc") {
       const k=kcSchema.parse(input),all=await getKCs(tx);
       const old=(await tx.query("SELECT curriculum_version FROM knowledge_components WHERE id=$1",[k.id])).rows[0];
+      if(old&&!all.some(n=>n.id===k.id))throw new HttpError(409,"KC di luar lingkup HTML sedang dinonaktifkan dan tidak dapat ditimpa.");
       if(old&&old.curriculum_version!==CURRICULUM_VERSION)throw new HttpError(409,"KC historis tidak dapat ditimpa. Gunakan ID versi baru.");
       try { validateDAG([...all.filter(x=>x.id!==k.id),k]); } catch(error) { throw new HttpError(400,(error as Error).message); }
       await tx.query("INSERT INTO knowledge_components(id,code,name,module,position,curriculum_version) VALUES($1,$2,$3,$4,$5,'simpus-web-2026-v1') ON CONFLICT(id) DO UPDATE SET code=$2,name=$3,module=$4,position=$5",[k.id,k.code,k.name,k.module,k.position]);
@@ -192,8 +206,8 @@ async function handle(request:Request,context:Context) {
       if(e.assessment_ready&&e.kcs.some(k=>nodes.some(n=>n.id===k.id&&n.assessment_ready===false)))throw new HttpError(409,"KC belum siap dinilai otomatis.");
       if(e.kcs.some(k=>!nodes.some(n=>n.id===k.id)))throw new HttpError(400,"Latihan hanya boleh merujuk KC kurikulum aktif.");
       if((await tx.query("SELECT id FROM attempts WHERE exercise_id=$1 LIMIT 1",[e.id])).rows.length)throw new HttpError(409,"Soal sudah memiliki riwayat. Buat ID/versi soal baru.");
-      const old=(await tx.query("SELECT curriculum_version FROM exercises WHERE id=$1",[e.id])).rows[0];
-      if(old&&old.curriculum_version!==CURRICULUM_VERSION)throw new HttpError(409,"Latihan historis tidak dapat ditimpa.");
+      const old=(await tx.query("SELECT curriculum_version,superseded_by FROM exercises WHERE id=$1",[e.id])).rows[0];
+      if(old&&(old.curriculum_version!==CURRICULUM_VERSION||old.superseded_by))throw new HttpError(409,"Latihan historis tidak dapat ditimpa.");
       await tx.query("INSERT INTO exercises(id,title,instructions,starter_code,difficulty,hints,curriculum_version) VALUES($1,$2,$3,$4,$5,$6,'simpus-web-2026-v1') ON CONFLICT(id) DO UPDATE SET title=$2,instructions=$3,starter_code=$4,difficulty=$5,hints=$6",[e.id,e.title,e.instructions,json(e.starter_code),e.difficulty,json(e.hints)]);
       await tx.query("UPDATE exercises SET evaluator=$2,assessment_ready=$3,assessment_note=$4 WHERE id=$1",[e.id,e.evaluator,e.assessment_ready,e.assessment_note]);
       await tx.query("DELETE FROM exercise_kc WHERE exercise_id=$1",[e.id]);await tx.query("DELETE FROM test_cases WHERE exercise_id=$1",[e.id]);
@@ -243,8 +257,11 @@ async function handle(request:Request,context:Context) {
     return new Response(csv,{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="${kind}-penelitian.csv"`,"Cache-Control":"no-store"}});
    }
    const {rows}=await db.query("SELECT a.*,c.mode,m.kc_id,m.p_before,m.p_after,m.predicted_correct,m.observed_correct,COALESCE(m.param_version,a.context->>'param_version') AS param_version FROM attempts a JOIN users u ON u.id=a.user_id JOIN enrollments e ON e.user_id=u.id JOIN classes c ON c.id=e.class_id LEFT JOIN mastery_log m ON m.attempt_id=a.id WHERE u.consent_at IS NOT NULL AND a.created_at>=u.consent_at AND c.id=$1 AND a.created_at>=$2::date AND a.created_at<($3::date+interval '1 day') ORDER BY a.created_at,a.id,m.kc_id",[class_id,from,to]);
-   const headers=["participant","class_id","mode","exercise_id","curriculum_version","kc_id","passed","is_first","hints_used","duration_ms","p_before","p_after","predicted_correct","observed_correct","param_version","created_at"];
-   const csv=toCSV(headers,rows.map(a=>[pseudonym(a.user_id,secret),class_id,a.mode,a.exercise_id,a.context?.curriculum_version??"legacy-srs-v1",a.kc_id,a.passed,a.is_first,a.hints_used,a.duration_ms,a.p_before,a.p_after,a.predicted_correct,a.observed_correct,a.param_version,a.created_at]));
+   const headers=["participant","class_id","mode","exercise_id","curriculum_version","kc_id","passed","is_first","hints_used","duration_ms","p_before","p_after","predicted_correct","observed_correct","param_version","created_at","rubric_version","correctness_0_1","efficiency_0_1","code_quality_0_1","evaluation_0_100","criteria_version"];
+   const csv=toCSV(headers,rows.map(a=>{
+    const assessment=a.context?.assessment,score=(key:string)=>assessment?.components.find((c:any)=>c.key===key)?.score??null;
+    return [pseudonym(a.user_id,secret),class_id,a.mode,a.exercise_id,a.context?.curriculum_version??"legacy-srs-v1",a.kc_id,a.passed,a.is_first,a.hints_used,a.duration_ms,a.p_before,a.p_after,a.predicted_correct,a.observed_correct,a.param_version,a.created_at,assessment?.version??null,score("correctness"),score("efficiency"),score("quality"),assessment?.total??null,assessment?.criteria_version??null];
+   }));
    return new Response(csv,{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="interaksi-penelitian.csv"',"Cache-Control":"no-store"}});
   }
   throw new HttpError(404,"Endpoint tidak ditemukan.");

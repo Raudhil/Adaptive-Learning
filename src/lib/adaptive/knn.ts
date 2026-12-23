@@ -3,7 +3,7 @@ const labels: Level[] = ["pemula", "menengah", "mahir"];
 import { FEATURE_BOUNDS, PRETEST_MODULES } from "../curriculum";
 export { FEATURE_BOUNDS };
 export function normalize(features: number[]) {
-  if (features.length !== FEATURE_BOUNDS.length || features.some(n => !Number.isFinite(n))) throw new Error("Vektor fitur harus berisi 8 angka valid.");
+  if (features.length !== FEATURE_BOUNDS.length || features.some(n => !Number.isFinite(n))) throw new Error(`Vektor fitur harus berisi ${FEATURE_BOUNDS.length} angka valid.`);
   return features.map((x,i) => Math.max(0, Math.min(1, (x - FEATURE_BOUNDS[i][0]) / (FEATURE_BOUNDS[i][1] - FEATURE_BOUNDS[i][0]))));
 }
 export function classify(features: number[], training: TrainingRow[], k: number, minTraining: number, thresholds:FallbackThresholds={intermediate:0.4,advanced:0.75}) {
