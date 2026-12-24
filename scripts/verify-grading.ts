@@ -41,7 +41,7 @@ async function main(){
    if(!correct||!rejected)failures.push({id:ex.id,correct,rejected,good,bad});
   }
   const mutants=[
-   ["simpus-h01-1-v2",{html:"<h1>SIMPUS-Mini</h1>",css:"",js:""}],
+   ["simpus-h01-1-v3",{html:"<h1>SIMPUS-Mini</h1>",css:"",js:""}],
    ["simpus-j01-1-v1",{html:"",css:"",js:"window.nilaiStok=()=>20000;"}],
    ["simpus-j02-1-v1",{html:"",css:"",js:"window.jumlahTersedia=()=>2;"}],
    ["simpus-j03-2-v1",{html:"",css:"",js:"let n=0;window.buatPenghitung=()=>()=>++n;"}],

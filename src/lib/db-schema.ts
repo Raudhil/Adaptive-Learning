@@ -1,5 +1,5 @@
 // Bump this version whenever db/schema.sql gains a migration needed by a cached connection.
-export const DB_SCHEMA_VERSION="2026-12-22-html-source-v3";
+export const DB_SCHEMA_VERSION="2026-12-24-h01-bank-v3";
 export type SchemaState={schemaVersion?:string;schemaUpdate?:{version:string;promise:Promise<void>}};
 
 /** Shared with the connection so concurrent requests and development reloads use one migration. */

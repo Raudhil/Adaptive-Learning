@@ -40,7 +40,7 @@ export function SourceResult({assessment}:{assessment?:CodeAssessment|null}) {
 export function AssessmentBreakdown({assessment}:{assessment:CodeAssessment|null|undefined}) {
  if(!assessment)return null;
  const issues=new Map<string,string[]>();
- if(assessment.criteria_version?.endsWith("-criteria-v3")){
+ if(assessment.criteria_version?.endsWith("-criteria-v3") || assessment.criteria_version==="h01-criteria-v4"){
   for(const component of assessment.components){
    const seen=new Set<string>();
    for(const i of component.indicators){

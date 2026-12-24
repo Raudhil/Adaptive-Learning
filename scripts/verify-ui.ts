@@ -34,7 +34,15 @@ export async function verifyUI(origin:string,cookie:string){
    assert.equal(await page.locator("h1").count(),1);
    assert.equal(await page.locator(".card.material").count(),0);
    assert.equal(await page.getByText(/Bobot kepentingan|Prasyarat:|Kesulitan/).count(),0);
-   assert.equal(await page.locator('a[href^="/exercise/"]').count(),3);
+   assert.equal(await page.locator('a[href^="/exercise/"]').count(),kcId==="H01"?9:3);
+   if(kcId==="H01"){
+    for(const level of ["Mudah","Sedang","Sulit"])assert.equal(await page.locator('section[aria-label="'+level+'"] .exercise-link').count(),3);
+    await page.screenshot({path:"output/validation/h01-bank.png",fullPage:true});
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+    await page.screenshot({path:"output/validation/h01-bank-mobile.png",fullPage:true});
+    await page.setViewportSize({width:1280,height:720});
+   }
    assert.equal(await page.getByRole("heading",{name:"Rubrik H05",exact:true}).count(),0);
   }
   assert.equal(await page.locator(".kc-rubric").count(),0);
@@ -44,6 +52,14 @@ export async function verifyUI(origin:string,cookie:string){
   await page.screenshot({path:"output/validation/h05-kc-overview-mobile.png",fullPage:true});
   await page.setViewportSize({width:1280,height:720});
   const editor=page.locator(".cm-content[contenteditable=true]");
+  const lastDocument=curriculumExercises.find(e=>e.id==="simpus-h01-9-v3")!;
+  await page.goto(origin+"/exercise/"+lastDocument.id);
+  await editor.waitFor();
+  assert.equal(await page.locator(".instruction .prose").textContent(),lastDocument.instructions);
+  await page.screenshot({path:"output/validation/h01-start.png",fullPage:true});
+  await editor.fill(curriculumSolutions[lastDocument.id].html);
+  await page.getByRole("button",{name:"Jalankan tes & kirim",exact:false}).click();
+  await page.getByRole("heading",{name:"Nilai evaluasi H01: 100 / 100",exact:true}).waitFor({timeout:15000});
   async function verifyFeedback(kc:string,html:string,total:string,issue:string){
    await editor.fill(html);
    await page.getByRole("button",{name:"Jalankan tes & kirim",exact:false}).click();

@@ -129,7 +129,7 @@ async function main(){
  assert.ok(csv.includes("evaluation_0_100"));assert.ok(csv.includes("h05-60-20-20-v3"));assert.ok(csv.includes("h05-criteria-v3"));
  for(const kind of ["pretest","recommendations"]){const exportCsv=await call("researcher",query+"&kind="+kind);assert.ok(exportCsv.split("\r\n").length>1);assert.ok(!exportCsv.includes("student@smoke.test"));}
  await call("student","consent","PUT",{consent:false});assert.equal((await call("researcher",query)).split("\r\n").length,1);
- for(const [role,pages] of Object.entries({student:["/dashboard","/learn","/learn/H01","/exercise/simpus-h01-1-v2","/pretest"],lecturer:["/classes","/content"],admin:["/settings"],researcher:["/research"]}))for(const p of pages){const r=await fetch(origin+p,{headers:{Cookie:cookies[role]},redirect:"manual"});assert.equal(r.status,200,`${role} ${p}`);const html=await r.text();assert.ok(!html.includes('"digest":"'),`SSR error ${p}`);}
+ for(const [role,pages] of Object.entries({student:["/dashboard","/learn","/learn/H01","/exercise/simpus-h01-1-v3","/pretest"],lecturer:["/classes","/content"],admin:["/settings"],researcher:["/research"]}))for(const p of pages){const r=await fetch(origin+p,{headers:{Cookie:cookies[role]},redirect:"manual"});assert.equal(r.status,200,`${role} ${p}`);const html=await r.text();assert.ok(!html.includes('"digest":"'),`SSR error ${p}`);}
  const worker=await fetch(origin+"/sandbox-worker.js");assert.ok(worker.headers.get("content-security-policy")?.includes("connect-src 'none'"));
  await call("browserStudent","auth/register","POST",{email:"browser@smoke.test",name:"Browser Fixture",password,role:"student",consent:false},201);
  await call("browserStudent","classes/join","POST",{code:course.join_code});

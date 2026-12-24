@@ -19,8 +19,8 @@ export async function installHtmlAssessment(tx:DB) {
  if(nodes.length!==HTML_KC_IDS.length)return;
  for(const kcId of HTML_KC_IDS){
   await tx.query("UPDATE knowledge_components SET description=$2 WHERE id=$1",[kcId,HTML_KC_DEFINITIONS[kcId].description]);
-  // v3 keeps the same three components and the teacher's v2 weights.
-  const compatible=[defaultHtmlRubric(kcId).criteria_version,kcId.toLowerCase()+"-criteria-v2"];
+  // Criteria evolve independently of the three weights chosen by the lecturer.
+  const compatible=[defaultHtmlRubric(kcId).criteria_version,kcId.toLowerCase()+"-criteria-v2",kcId.toLowerCase()+"-criteria-v3"];
   await tx.query("UPDATE kc_assessment_rubrics SET active=false WHERE kc_id=$1 AND active AND NOT (criteria_version=ANY($2::text[]))",[kcId,compatible]);
  }
  for(const exercise of htmlExercises){
@@ -32,10 +32,17 @@ export async function installHtmlAssessment(tx:DB) {
   if(task.kind==="document"){
    const previous=previousH01Scripts(task.expected.title!);
    for(const [index,test] of exercise.tests.entries()){
+    if(!previous[index])continue;
     await tx.query("UPDATE test_cases SET script=$1 WHERE id=$2 AND exercise_id=$3 AND script=$4 AND description=$5",
      [test.script,test.id,exercise.id,previous[index],test.description]);
    }
   }
-  await tx.query("UPDATE exercises SET superseded_by=$2 WHERE id=$1 AND curriculum_version=$3",[exercise.id.replace(/-v2$/,"-v1"),exercise.id,CURRICULUM_VERSION]);
+  // Both older banks had only three built-in tasks. Do not retire unrelated custom IDs.
+  if(!/^simpus-h0[1-5]-[1-3]-v[23]$/.test(exercise.id))continue;
+  const previousIds = task.kind==="document"
+    ? [exercise.id.replace(/-v3$/,"-v1"),exercise.id.replace(/-v3$/,"-v2")]
+    : [exercise.id.replace(/-v2$/,"-v1")];
+  await tx.query("UPDATE exercises SET superseded_by=$2 WHERE id=ANY($1::text[]) AND id<>$2 AND curriculum_version=$3",
+   [previousIds,exercise.id,CURRICULUM_VERSION]);
  }
 }

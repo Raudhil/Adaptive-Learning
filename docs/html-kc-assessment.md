@@ -1,6 +1,6 @@
 # Definisi dan penilaian KC HTML
 
-Pembaruan H01–H05 pada 22 Desember 2026. Definisi, indikator, instruksi, kode awal dan tes tersedia di `src/lib/assessment/html-rubrics.ts`. Evaluator di `src/lib/assessment/grade-html.ts` memakai `document-source.ts` untuk H01 serta `target-source.ts` dan `grade-targets.ts` untuk H02–H05.
+Pembaruan H01 pada 24 Desember 2026. Kesembilan tugas tercantum di `src/lib/assessment/h01-tasks.ts`. Definisi dan indikator seluruh KC HTML ada di `src/lib/assessment/html-rubrics.ts`. Evaluator `grade-html.ts` memeriksa H01 melalui `document-source.ts` dan H02–H05 melalui `target-source.ts` serta `grade-targets.ts`.
 
 ## 1. Pembagian kemampuan
 
@@ -8,7 +8,7 @@ Setiap latihan bawaan mempunyai **satu KC utama**. Materi prasyarat boleh muncul
 
 | KC | Kemampuan yang diukur | Indikator keberhasilan correctness | Prasyarat awal | Batas penilaian |
 |---|---|---|---|---|
-| H01 | Menyusun kerangka dokumen dan metadata | C1 kerangka eksplisit; C2 bahasa dan encoding; C3 judul pada head; C4 konten pada body | — | Bentuk widget isi body, landmark, tautan, tabel dan kontrol form bukan target H01. |
+| H01 | Menyusun kerangka dokumen dan metadata | C1 kerangka eksplisit; C2 bahasa dan metadata; C3 judul pada head; C4 konten pada body | — | Bentuk widget isi body, landmark, tautan, tabel dan kontrol form bukan target H01. |
 | H02 | Menyusun struktur semantik dan hubungan aksesibilitas | C1 elemen sesuai fungsi; C2 hierarki heading atau hubungan label–kontrol; C3 nama dan konteks aksesibel | H01 | Label–kontrol dinilai di sini. Tujuan href, tipe/constraints input dan pasangan data tabel bukan target H02. |
 | H03 | Membuat tautan berteks dengan path relatif sesuai tujuan | C1 teks tautan; C2 path relatif portabel; C3 resolusi tujuan | H01 | Heading dan pembungkus navigasi disediakan sebagai pendukung. |
 | H04 | Merepresentasikan data berkolom melalui tabel HTML | C1 struktur tabel; C2 header kolom; C3 pasangan data; C4 caption dan scope | H02 | Semantik khusus tabel dinilai di sini; landmark umum dan kerangka dokumen tidak diuji ulang. |
@@ -30,19 +30,19 @@ Skor komponen = rata-rata indikator dalam komponen. Nilai akhir = `60 × rata-ra
 |---|---|---|
 | Efisiensi | E1 pengulangan target | H01 memeriksa satu pasang tag per elemen kerangka. H02–H05 memeriksa pengulangan elemen, field atau data target. |
 | Efisiensi | E2 metadata dan pembungkus | H01 memerlukan deklarasi charset untuk menilai metadata. H02–H05 memeriksa div/span kosong atau pembungkus satu target tanpa fungsi. |
-| Kualitas kode | Q1 penulisan atribut | Atribut target tidak berulang dan nilai atribut memakai tanda kutip. Pada H01 pemeriksaan memerlukan bukti penulisan lang atau charset. |
+| Kualitas kode | Q1 penulisan atribut | Atribut target tidak berulang dan nilai atribut memakai tanda kutip. H01 memeriksa lang, charset dan atribut meta yang diminta. |
 | Kualitas kode | Q2 format dan indentasi | Tag pembuka target pada baris terpisah dengan indentasi mengikuti kedalaman elemen. H01 memerlukan minimal dua elemen target untuk membandingkan format. |
 
 Efisiensi mengukur redundansi markup, bukan waktu pengerjaan atau kecepatan runtime. Kualitas kode bukan validasi HTML menyeluruh. Pemeriksaan struktur dan HTML tanpa JavaScript berada pada correctness. Kode awal yang belum diubah pada bagian target, komentar saja, atau kode kosong mendapat **0 pada semua indikator**; merapikan format scaffold saja tidak dianggap menyelesaikan target latihan.
 
-### Cara membaca nilai H01 versi 3
+### Cara membaca nilai H01 versi 4
 
 Parser HTML dapat menggabungkan dua tag `<html>` atau mengabaikan penutup berlebih ketika menyusun halaman. Pemeriksa H01 mencatat tag saat membaca kode asli. Teks serupa tag dalam komentar, nilai atribut, dan isi textarea tidak dihitung sebagai elemen.
 
-- **C1** memeriksa satu doctype HTML, pasangan html/head/body yang eksplisit, urutan dan penempatan yang benar, serta ketiadaan skrip. Ketiadaan skrip saja tidak menghasilkan poin. **C2** memeriksa bahasa dan encoding. **C3** memerlukan satu judul yang sesuai di head. **C4** memerlukan teks di dalam body.
+- **C1** memeriksa doctype, pasangan html/head/body, urutan dan ketiadaan skrip. **C2** memeriksa bahasa, charset, viewport untuk soal 6–9 dan meta description untuk soal 5, 8 dan 9. **C3** memeriksa satu judul tab yang sesuai di head. **C4** memeriksa teks bebas di soal 1 atau kehadiran setiap teks yang diminta di soal 2–9, di dalam body. Perbedaan spasi diabaikan. Struktur elemen dalam body bebas.
 - **E1** memeriksa html, head, body, dan title masing-masing satu kali buka dan satu kali tutup. Empat pasangan benar mendapat 1, satu sampai tiga pasangan benar mendapat 0,5, dan tanpa pasangan benar mendapat 0. Pengulangan html dapat memengaruhi C1 karena kerangka menjadi tidak valid dan E1 karena terjadi pengulangan.
 - **E2** mendapat 0 bila tidak ada nilai charset di dalam head. Bila ada, skor menjadi 0,5 jika deklarasi berulang, ada meta tanpa pengenal, ada meta di luar head, atau ada tag penutup meta. Skor penuh memerlukan metadata yang memenuhi seluruh pemeriksaan.
-- **Q1** memeriksa nilai lang dan charset dalam tanda kutip serta atribut duplikat pada tag target. Tanpa kedua atribut tersebut, tidak ada bukti untuk memberi poin Q1. **Q2** memeriksa pemisahan baris dan konsistensi indentasi.
+- **Q1** memeriksa nilai lang, charset dan atribut metadata yang diminta dalam tanda kutip serta atribut duplikat pada tag target. **Q2** memeriksa pemisahan baris dan konsistensi indentasi.
 
 Contoh latihan SIMPUS-Mini dengan dua pasangan html, satu head, satu body berisi teks, judul “Makanan”, tanpa doctype, lang, dan meta. Tag pembuka berada di baris terpisah dengan indentasi yang belum konsisten.
 
@@ -85,13 +85,19 @@ Ringkasan menampilkan maksimal lima saran. Buka **Rincian indikator** untuk meli
 
 | KC | Latihan 1 | Latihan 2 | Latihan 3 |
 |---|---|---|---|
-| H01 | Dokumen SIMPUS-Mini | Dokumen Katalog Buku | Dokumen Pendaftaran Anggota |
+| H01 mudah | Beranda perpustakaan | Bahasa dan karakter pada katalog | Judul tab dan petunjuk pendaftaran |
+| H01 sedang | Halaman jam layanan | Deskripsi panduan peminjaman | Katalog untuk layar ponsel |
+| H01 sulit | Gabungkan dua pengumuman | Perbaiki halaman kontak | Buat halaman koleksi digital |
 | H02 | Landmark beranda | Form anggota yang berlabel | Hierarki katalog |
 | H03 | Menu beranda | Menu halaman buku | Kembali dari form anggota |
 | H04 | Katalog buku | Daftar anggota | Riwayat peminjaman |
 | H05 | Form stok buku | Identitas anggota | Tahun dan kategori |
 
-ID aktif menggunakan pola `simpus-h01-1-v2` sampai `simpus-h05-3-v2`. Seluruh KC HTML memakai indikator v3 dengan bobot bawaan 60/20/20. Tiga nilai kesulitan awal 0,3/0,5/0,7 masih merupakan konfigurasi pengembangan, belum kalibrasi empiris.
+Satu KC H01 mencakup sembilan soal `simpus-h01-1-v3` sampai `simpus-h01-9-v3` dengan indikator `h01-criteria-v4`. H02–H05 memakai 12 soal v2 dan indikator v3. Nilai kesulitan 0,3/0,5/0,7 adalah usulan yang masih perlu dikalibrasi.
+
+Soal 1–3 meminta perbaikan terarah pada kode yang tersedia. Soal 4–6 memerlukan penyusunan dokumen dari fragmen atau penyesuaian metadata. Soal 7–9 meminta penggabungan dua halaman, perbaikan beberapa kesalahan, dan penulisan dokumen dari editor kosong. Soal tetap mengukur kerangka HTML walaupun memakai nama halaman katalog atau pendaftaran.
+
+Acuan utama adalah [Jobsheet 01 bagian 1.2](../KC/kode-praktikum/jobsheet-01/Dokumentasi/01-konsep-dasar.md) dan [cheatsheet bagian 1.1](../KC/Cheatsheet-PHP-HTML-CSS.md). Deskripsi halaman ditambahkan sebagai pengayaan. Jalankan `npm run data:h01` untuk membuat lembar tinjauan soal lengkap di `output/knn-h01-simulasi/bank-soal-h01.md` dan [data KNN sintetis](knn-h01-simulasi.md).
 
 Instruksi soal harus cocok dengan kontrak aktif dan mempunyai satu KC utama yang sesuai. Mengganti instruksi bawaan atau membuat soal HTML baru memerlukan penambahan kontrak dan pemeriksaannya; pengiriman yang tidak cocok ditolak dengan pesan konfigurasi, agar tidak memakai rubrik soal lain.
 
@@ -109,15 +115,15 @@ Nilai evaluasi /100 dan probabilitas penguasaan BKT merupakan keluaran berbeda. 
 
 Perubahan ini tidak menambah KNN rekomendasi selama latihan. KNN pretest dan algoritma adaptasi yang sudah ada tetap berjalan; penggabungan KNN–BKT lanjutan merupakan pekerjaan berikutnya.
 
-Migrasi memasang latihan v2 dan memberi penanda `superseded_by` pada latihan HTML v1. Kode, tes, percobaan, snapshot penilaian dan penguasaan lama tidak dihapus atau dinilai ulang. Riwayat percobaan v1 tetap terbaca, tetapi katalog/rekomendasi memakai v2. Versi bobot dengan indikator lama diarsipkan; indikator baru dimulai pada 60:20:20. Bobot yang sudah disimpan dosen untuk indikator v2 tetap dipertahankan ketika aplikasi dimulai ulang.
+Migrasi menandai versi sebelumnya dengan `superseded_by`. H01 v1 dan v2 digantikan oleh H01 v3 pada katalog aktif. Draf, kode, hasil tes dan observasi lama tidak ditimpa. ID baru menghitung observasi pertama baru tanpa menghapus penguasaan yang sudah ada.
 
-Pembaruan H01–H05 v3 mempertahankan bobot aktif yang disimpan dosen untuk v2. Saat koneksi aplikasi diperbarui, hanya skrip tes H01 bawaan yang masih sama persis dengan versi lama yang diganti. H02–H05 tetap menjalankan tes browser yang tersimpan, lalu server menilai kode asli. Tes kustom perlu ditinjau terpisah. Nilai, observasi pertama BKT, dan riwayat pengiriman sebelumnya tetap tersimpan. Muat ulang halaman latihan sebelum mengirim jawaban baru.
+Bobot aktif yang telah disimpan dosen untuk indikator H01 v2 dan v3 dipertahankan saat memakai indikator v4. Rubrik baru hanya memengaruhi penilaian selanjutnya. Muat ulang daftar latihan setelah server diperbarui.
 
 Perubahan bobot berikutnya membuat versi baru pada `kc_assessment_rubrics` dan hanya berlaku bagi pengiriman selanjutnya. Penyimpanan dari draf versi lama ditolak agar perubahan dosen lain tidak tertimpa. Jangan menjalankan seed/migrasi dari proses kedua ketika server PGlite lokal masih memegang database yang sama.
 
 ## 6. Verifikasi
 
-- Unit evaluator: seluruh 15 solusi lengkap bernilai 100, kode awal/kosong bernilai 0; kesalahan target mendapat skor parsial; batas H01/H02/H03/H05 diuji.
+- Unit evaluator: seluruh 21 solusi lengkap bernilai 100, kode awal/kosong bernilai 0; kesalahan target mendapat skor parsial; batas H01/H02/H03/H05 diuji.
 - Integrasi database: hasil dihitung server, perubahan penguasaan hanya pada KC utama, nilai historis tidak berubah, versi bobot independen per KC, migrasi aditif dan idempoten.
 - Browser: tes kode asli H01, tes DOM KC lain, rincian indikator mahasiswa, lima rubrik dosen dan penyimpanan bobot dengan validasi total 100%.
 

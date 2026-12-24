@@ -13,15 +13,22 @@ class DocumentParser extends Parser<DefaultTreeAdapterMap> {
   targets: Token.TagToken[] = [];
   metaClosers = 0;
   scripted = false;
-  bodyText = false;
+  bodyParts: string[] = [];
+  textAfterBody = false;
 
   // The DOM may merge text following </body> into a whitespace node inside it.
   override onCharacter(token: Token.CharacterToken) {
-    if (this.pairs.body.starts.length && !this.pairs.body.ends.length && !this.openElements.tmplCount &&
+    if (this.pairs.body.starts.length && !this.openElements.tmplCount &&
         !["script", "style", "title"].includes(this.openElements.current?.nodeName ?? "") && token.chars.trim()) {
-      this.bodyText = true;
+      if (this.pairs.body.ends.length) this.textAfterBody = true;
+      else this.bodyParts.push(token.chars);
     }
     super.onCharacter(token);
+  }
+
+  override onWhitespaceCharacter(token: Token.CharacterToken) {
+    if (this.pairs.body.starts.length && !this.pairs.body.ends.length && !this.openElements.tmplCount) this.bodyParts.push(" ");
+    super.onWhitespaceCharacter(token);
   }
 
   override onDoctype(token: Token.DoctypeToken) {
@@ -51,6 +58,12 @@ class DocumentParser extends Parser<DefaultTreeAdapterMap> {
 
 const offset = (token?: Token.Token) => token?.location?.startOffset ?? NaN;
 const attr = (tag: Token.TagToken | undefined, name: string) => tag?.attrs.find(a => a.name === name)?.value;
+const clean = (text: string) => text.trim().replace(/\s+/g, " ");
+function fitsMobile(content: string) {
+  const directives = content.toLowerCase().split(",").map(part => part.trim());
+  return directives.length === 2 && directives.some(d => /^width\s*=\s*device-width$/.test(d)) &&
+    directives.some(d => /^initial-scale\s*=\s*1(?:\.0+)?$/.test(d));
+}
 const child = (parent: Tree.ParentNode | undefined, name: string) =>
   parent?.childNodes.find((n): n is Tree.Element => "tagName" in n && n.tagName === name);
 
@@ -102,18 +115,30 @@ export function parseDocumentSource(html: string) {
   };
   const titleValid = checks.find(c => c.name === "title")!.matched && inHead(pairs.title.starts[0]);
   const lang = attr(pairs.html.starts[0], "lang")?.trim();
+  const namedMeta = (name:string) => {
+    const tags = metas.filter(t => attr(t,"name")?.toLowerCase()===name);
+    const tag = tags.length===1 ? tags[0] : undefined;
+    const valid = tag && inHead(tag) && headMetaOffsets.has(offset(tag)) && attr(tag,"charset")===undefined;
+    return { content:valid ? clean(attr(tag,"content")??"") : "",
+      quoted:tags.length>0 && tags.every(t=>quoted(t,"name") && quoted(t,"content")) };
+  };
+  const viewport=namedMeta("viewport"), description=namedMeta("description");
+  const bodyText=clean(parser.bodyParts.join(""));
   const facts = {
     structure, language: lang?.toLowerCase() === "id",
-    encoding: charsets.some(t => attr(t, "charset")?.toLowerCase() === "utf-8"),
-    title: titleValid ? title?.childNodes.map(n => "value" in n ? n.value : "").join("").trim() : undefined,
-    content: !!body?.sourceCodeLocation?.startTag && parser.bodyText, scriptFree: !parser.scripted,
+    encoding: charsets.length>0 && charsets.every(t => attr(t, "charset")?.toLowerCase() === "utf-8"),
+    viewport: fitsMobile(viewport.content), description: description.content,
+    title: titleValid && title ? clean(title.childNodes.map(n => "value" in n ? n.value : "").join("")) : undefined,
+    bodyText, content: !!body?.sourceCodeLocation?.startTag && !!bodyText && !parser.textAfterBody, scriptFree: !parser.scripted,
   };
   return {
     document, errors, facts, checks, doctype, ordered, startLines: targets.map(t => t.location!.startLine),
+    authoredMeta: metas.map(t => [attr(t,"charset"),attr(t,"name"),attr(t,"content")].join("|")),
     hasCharset: charsets.length > 0,
     uniqueMetadata: new Set(keys).size === keys.length,
     validMetadata: !parser.metaClosers && keys.every(Boolean) && metas.every(t => headMetaOffsets.has(offset(t))),
     duplicate, hasAttributes: !!lang || charsets.length > 0, quotedLang: quoted(pairs.html.starts[0], "lang"),
     quotedCharset: charsets.length > 0 && charsets.every(t => quoted(t, "charset")),
+    quotedViewport: viewport.quoted, quotedDescription: description.quoted,
   };
 }

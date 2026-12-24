@@ -1,7 +1,7 @@
 import { db, id, type DB } from "./db";
 import { HttpError } from "./auth";
 import { PRETEST_INSTRUMENT_VERSION } from "./seed-data";
-import { FEATURE_BOUNDS } from "./curriculum";
+import { FEATURE_BOUNDS, H01_SIMULATION_PREFIX } from "./curriculum";
 import type { User, Level, TrainingRow, DatasetProvenance } from "./types";
 
 export async function managedClass(user:User,classId:string,tx:DB=db) {
@@ -45,6 +45,12 @@ export async function pilotDataset(kind:"real"|"simulation",classId?:string,tx:D
 export async function validateTraining(rows:TrainingRow[],tx:DB):Promise<DatasetProvenance> {
  if(rows.some(row=>row.instrument_version!==PRETEST_INSTRUMENT_VERSION||row.features.length!==FEATURE_BOUNDS.length))throw new HttpError(409,`Data latih tidak sesuai instrumen ${FEATURE_BOUNDS.length} fitur saat ini.`);
  const linked=rows.filter(row=>row.pilot_label_id);
+ // Reserved synthetic IDs can never be promoted to reviewed pilot evidence.
+ const simulated=rows.filter(row=>row.id.startsWith(H01_SIMULATION_PREFIX));
+ if(simulated.length){
+  if(linked.length||simulated.length!==rows.length)throw new HttpError(400,"Pisahkan data simulasi H01 dari referensi lain.");
+  return {source:"manual",kind:"simulation",rubricVersions:[]};
+ }
  if(!linked.length)return {source:"manual",kind:"unverified",rubricVersions:[]};
  if(linked.length!==rows.length)throw new HttpError(400,"Pisahkan referensi pilot bertinjau dari data manual yang belum diverifikasi.");
  const eligible=await eligibleLabels(tx,undefined,undefined,linked.map(row=>row.pilot_label_id!));

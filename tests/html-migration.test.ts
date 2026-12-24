@@ -25,6 +25,13 @@ test("HTML rubric migration retires old tasks without changing historical attemp
    await tx.query("INSERT INTO mastery_states(user_id,kc_id,p_learned,readiness) VALUES('student','H05',.87,.65)");
    await tx.query("INSERT INTO mastery_log(id,user_id,kc_id,attempt_id,p_before,p_after,predicted_correct,observed_correct,param_version) VALUES('old-html-log','student','H05','old-html',.7,.87,.72,true,'old')");
    await tx.query("INSERT INTO kc_assessment_rubrics(version,kc_id,criteria_version,weights,created_by) VALUES('h05-weights-old','H05','h05-60-20-20-v1',$1,'teacher')",[json({correctness:80,efficiency:10,quality:10})]);
+   for (const n of [1,2,3]) {
+    const id=`simpus-h01-${n}-v2`;
+    await tx.query("INSERT INTO exercises(id,title,instructions,starter_code,difficulty,curriculum_version) VALUES($1,'Old H01','Original instructions','{}',0.5,$2)",[id,CURRICULUM_VERSION]);
+    await tx.query("INSERT INTO exercise_kc(exercise_id,kc_id,weight) VALUES($1,'H01',1)",[id]);
+   }
+   await tx.query("INSERT INTO drafts(user_id,exercise_id,code) VALUES('student','simpus-h01-2-v2',$1)",[json({html:"<p>Buku</p>"})]);
+   await tx.query("INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,context) VALUES('prev-h01','student','simpus-h01-2-v2','{}',false,'[]',0,100,true,'manual',$1)",[json({assessment:{total:42.5}})]);
   });
   const snapshot=async()=>({attempts:(await db.query("SELECT * FROM attempts")).rows,states:(await db.query("SELECT * FROM mastery_states")).rows,logs:(await db.query("SELECT * FROM mastery_log")).rows});
   const before=await snapshot();
@@ -32,10 +39,12 @@ test("HTML rubric migration retires old tasks without changing historical attemp
   await transaction(installHtmlAssessment);
   assert.deepEqual(await snapshot(),before);
   const active=await getExercises();
-  assert.equal(active.length,15);assert.ok(active.every(e=>e.id.endsWith("-v2")&&e.kcs.length===1));
+  assert.equal(active.length,21);assert.ok(active.every(e=>e.id.endsWith(e.kcs[0].id==="H01"?"-v3":"-v2")&&e.kcs.length===1));
+  assert.deepEqual(active.filter(e=>e.kcs[0].id==="H01").map(e=>e.difficulty),[.3,.3,.3,.5,.5,.5,.7,.7,.7]);
+  assert.equal((await db.query("SELECT code FROM drafts WHERE exercise_id='simpus-h01-2-v2'")).rows[0].code.html,"<p>Buku</p>");
   const retired=(await db.query("SELECT id,superseded_by FROM exercises WHERE superseded_by IS NOT NULL ORDER BY id")).rows;
-  assert.equal(retired.length,15);
-  assert.ok(retired.every(e=>e.superseded_by===e.id.replace(/-v1$/,"-v2")));
+  assert.equal(retired.length,18);
+  assert.ok(retired.every(e=>e.superseded_by===e.id.replace(/-v[12]$/,e.id.startsWith("simpus-h01-")?"-v3":"-v2")));
   const old=(await db.query("SELECT active,weights FROM kc_assessment_rubrics WHERE version='h05-weights-old'")).rows[0];
   assert.equal(old.active,false);assert.deepEqual(old.weights,{correctness:80,efficiency:10,quality:10});
   assert.deepEqual((await getRubricConfig("H05")).weights,{correctness:60,efficiency:20,quality:20});
@@ -44,7 +53,7 @@ test("HTML rubric migration retires old tasks without changing historical attemp
   await transaction(installHtmlAssessment);
   assert.deepEqual(await getRubricConfig("H02"),custom,"restarting preserves weights saved for the current criteria");
   assert.deepEqual((await getRubricConfig("H01")).weights,{correctness:60,efficiency:20,quality:20},"weights are independent for each KC");
-  const h01=active.find(e=>e.id==="simpus-h01-1-v2")!;
+  const h01=active.find(e=>e.id==="simpus-h01-1-v3")!;
   const oldScript="sourceFacts.html.doctype==='html' && ['html','head','body'].every(n=>sourceFacts.html.tags[n]?.length===1 && sourceFacts.html.tags[n][0].explicit && sourceFacts.html.tags[n][0].closed)";
   await db.query("UPDATE test_cases SET script=$1 WHERE id=$2",[oldScript,h01.tests[0].id]);
   await db.query("UPDATE test_cases SET script='customCheck' WHERE id=$1",[h01.tests[1].id]);
@@ -60,7 +69,7 @@ test("HTML rubric migration retires old tasks without changing historical attemp
   assert.equal(upgraded.tests[0].script,"sourceFacts.html.h01.structure");
   assert.equal(upgraded.tests[1].script,"customCheck");
   const config=await getRubricConfig("H01");
-  assert.equal(config.criteria_version,"h01-criteria-v3");
+  assert.equal(config.criteria_version,"h01-criteria-v4");
   assert.equal(config.version,"custom-h01");
   assert.deepEqual(config.weights,{correctness:70,efficiency:20,quality:10});
   assert.deepEqual(await getRubricConfig("H02"),custom);

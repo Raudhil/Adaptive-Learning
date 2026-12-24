@@ -3,8 +3,9 @@ export const CURRICULUM_VERSION = "simpus-web-2026-v1";
 export const LEGACY_CURRICULUM_VERSION = "legacy-srs-v1";
 /** Temporary development scope. The full catalog and historical evidence stay stored. */
 export const ACTIVE_MODULES = ["HTML"] as const;
-export const DEVELOPMENT_FOCUS_KC = "H05";
+export const DEVELOPMENT_FOCUS_KC = "H01";
 export const PRETEST_INSTRUMENT_VERSION = "simpus-html-mcq-v1";
+export const H01_SIMULATION_PREFIX = "sim-h01-";
 export const PRETEST_MODULES = ACTIVE_MODULES;
 // Module scores, module durations (seconds), experience, prerequisite mark.
 export const FEATURE_BOUNDS = [

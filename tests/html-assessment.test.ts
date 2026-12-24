@@ -18,7 +18,7 @@ const correctness=(assessment:CodeAssessment)=>assessment.components.find(c=>c.k
 const indicator=(assessment:CodeAssessment,id:string)=>assessment.components.flatMap(c=>c.indicators).find(i=>i.id===id)!;
 
 test("H01: the double-html submission earns no automatic points for missing metadata or attributes",()=>{
- const id="simpus-h01-1-v2";
+ const id="simpus-h01-1-v3";
  const answer=input(`<html>
 <html>
 <head>
@@ -30,7 +30,7 @@ test("H01: the double-html submission earns no automatic points for missing meta
 </html>
 </html>`);
  const result=grade(id,answer);
- assert.equal(result.criteria_version,"h01-criteria-v3");
+ assert.equal(result.criteria_version,"h01-criteria-v4");
  assert.deepEqual(result.components.map(c=>c.points),[22.5,5,5]);
  assert.equal(result.total,32.5);
  assert.equal(indicator(result,"E1").score,.5);
@@ -71,7 +71,7 @@ test("H01: repeated or unmatched source tags fail both the rubric and browser ch
 });
 
 test("H01: ignore tag-like text, template contents and SVG titles, but detect real attribute duplicates",()=>{
- const id="simpus-h01-1-v2",good=HTML_TASK_CONTRACTS[id].solution.html;
+ const id="simpus-h01-1-v3",good=HTML_TASK_CONTRACTS[id].solution.html;
  const content=`<!-- <HTML></html> --><textarea><body></body></textarea>
  <span data-note="> <head> </html>">Teks</span><style>p::after{content:"<html>"}</style>
  <template><title>Contoh</title></template><svg><title>Gambar</title></svg>`;
@@ -87,10 +87,10 @@ test("H01: ignore tag-like text, template contents and SVG titles, but detect re
  }
 });
 
-test("HTML v2: all fifteen tasks have owned KC boundaries, 60:20:20 weights and complete/empty outcomes",()=>{
- assert.equal(entries.length,15);
+test("HTML: all active tasks have owned KC boundaries, 60:20:20 weights and complete/empty outcomes",()=>{
+ assert.equal(entries.length,21);
  for(const kcId of HTML_KC_IDS){
-  assert.equal(entries.filter(([,contract])=>contract.kc_id===kcId).length,3);
+  assert.equal(entries.filter(([,contract])=>contract.kc_id===kcId).length,kcId==="H01"?9:3);
   const definition=HTML_KC_DEFINITIONS[kcId];
   assert.ok(definition.ability.length>0&&definition.boundary.length>0);
   assert.ok(definition.successIndicators.length>0);
@@ -100,7 +100,7 @@ test("HTML v2: all fifteen tasks have owned KC boundaries, 60:20:20 weights and 
   assert.equal(new Set(indicatorIds).size,indicatorIds.length);
  }
  for(const [id,contract] of entries){
-  assert.match(id,/^simpus-h0[1-5]-[1-3]-v2$/);
+  assert.match(id,contract.kc_id==="H01"?/^simpus-h01-[1-9]-v3$/:/^simpus-h0[2-5]-[1-3]-v2$/);
   assert.deepEqual(task(id).kcs,[{id:contract.kc_id,weight:1}]);
   const complete=grade(id,contract.solution);
   assert.equal(complete.kc_id,contract.kc_id);
@@ -112,9 +112,9 @@ test("HTML v2: all fifteen tasks have owned KC boundaries, 60:20:20 weights and 
  }
 });
 
-test("HTML v2: partial target failures reduce correctness on the owning KC only",()=>{
+test("HTML: partial target failures reduce correctness on the owning KC only",()=>{
  const mutations:{id:string;mutate:(html:string)=>string}[]=[
-  {id:"simpus-h01-1-v2",mutate:html=>html.replace(/<title>[^<]*<\/title>/,"<title></title>")},
+  {id:"simpus-h01-1-v3",mutate:html=>html.replace(/<title>[^<]*<\/title>/,"<title></title>")},
   {id:"simpus-h02-1-v2",mutate:html=>html.replace(/\saria-label="[^"]*"/,"")},
   {id:"simpus-h03-1-v2",mutate:html=>html.replace(/href="[^"]*"/,'href="#tujuan-salah"')},
   {id:"simpus-h04-1-v2",mutate:html=>html.replace('scope="col"','scope="row"')},
@@ -151,8 +151,8 @@ test("H03 v2: supplied heading text and semantic navigation wrappers do not own 
  assert.equal(grade(id,input(scaffoldOnly)).total,0,"changing only a supporting wrapper is not target work");
 });
 
-test("H01 v2: document structure does not regrade the supplied body widget",()=>{
- const id="simpus-h01-1-v2",solution=HTML_TASK_CONTRACTS[id].solution;
+test("H01: document structure does not regrade the supplied body widget",()=>{
+ const id="simpus-h01-1-v3",solution=HTML_TASK_CONTRACTS[id].solution;
  const changed=solution.html.replace(/(<body\b[^>]*>)[\s\S]*?(<\/body>)/,"$1\n    <p>Konten pendukung halaman</p>\n  $2");
  assert.notEqual(changed,solution.html);
  assert.equal(correctness(grade(id,{...solution,html:changed})),1);
@@ -170,8 +170,8 @@ test("H02 v2: supplied input types, constraints and names do not create a second
  assert.notEqual(changed,solution.html);assert.equal(grade(id,{...solution,html:changed}).total,100);
 });
 
-test("HTML v2: browser repair cannot replace explicit target structure and equivalent URLs/numbers are accepted",()=>{
- const h01="simpus-h01-1-v2",doc=HTML_TASK_CONTRACTS[h01].solution;
+test("HTML: browser repair cannot replace explicit target structure and equivalent URLs/numbers are accepted",()=>{
+ const h01="simpus-h01-1-v3",doc=HTML_TASK_CONTRACTS[h01].solution;
  const repaired=doc.html.replace(/<head\b[^>]*>/,"").replace("</head>","");
  assert.ok(correctness(grade(h01,{...doc,html:repaired}))<1,"implicit head is not evidence of source-level structure skill");
  const h04="simpus-h04-1-v2",table=HTML_TASK_CONTRACTS[h04].solution;
@@ -185,7 +185,7 @@ test("HTML v2: browser repair cannot replace explicit target structure and equiv
  assert.notEqual(numeric,form.html);assert.equal(correctness(grade(h05,{...form,html:numeric})),1);
 });
 
-test("HTML v2: configured weights affect the task total without changing indicator evidence",()=>{
+test("HTML: configured weights affect the task total without changing indicator evidence",()=>{
  const id="simpus-h05-1-v2",solution=HTML_TASK_CONTRACTS[id].solution;
  const partial={...solution,html:solution.html.replace(' min="0"',"")};
  const baseline=grade(id,partial);
@@ -198,7 +198,7 @@ test("HTML v2: configured weights affect the task total without changing indicat
  assert.notEqual(custom.total,baseline.total);
 });
 
-test("HTML v2: mismatched instructions, multi-KC tasks and unsupported IDs do not inherit a rubric silently",()=>{
+test("HTML: mismatched instructions, multi-KC tasks and unsupported IDs do not inherit a rubric silently",()=>{
  const id="simpus-h05-1-v2",exercise=task(id),solution=HTML_TASK_CONTRACTS[id].solution;
  assert.equal(gradeHtml({...exercise,instructions:exercise.instructions+" Tambahkan kontrol lain."},solution),null);
  assert.equal(gradeHtml({...exercise,kcs:[{id:"H05",weight:.5},{id:"H02",weight:.5}]},solution),null);
