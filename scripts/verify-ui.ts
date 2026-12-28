@@ -126,6 +126,50 @@ export async function verifyUI(origin:string,cookie:string,reachKC:(kc:string)=>
   for(const route of ["/learn/C01","/learn/J01","/exercise/simpus-c01-1-v1","/exercise/simpus-j01-1-v1"]){
    const response=await page.goto(origin+route);assert.equal(response?.status(),404);
   }
+  // Request H01 through the normal guided flow until the next analysis activity.
+  let analysisId="";
+  for(let i=0;i<18;i++){
+   const rec=await context.request.post(origin+"/api/recommendation",{data:{kc_id:"H01"},headers:{Origin:origin,"X-CSRF-Protection":"1"}});
+   assert.equal(rec.status(),200);
+   const {exercise_id,id}=await rec.json();
+   const task=curriculumExercises.find(e=>e.id===exercise_id)!;
+   const draft=await context.request.get(origin+"/api/drafts?exercise_id="+exercise_id);
+   assert.equal(draft.status(),200);
+   const submit=(html:string)=>context.request.post(origin+"/api/attempts",{
+    headers:{Origin:origin,"X-CSRF-Protection":"1"},
+    data:{exercise_id,code:{html,css:"",js:""},tests_result:task.tests.map(t=>({id:t.id,passed:true})),selection:"recommended",recommendation_id:id}
+   });
+   if(task.analysis){
+    assert.equal((await submit("A---")).status(),400);
+    analysisId=exercise_id;
+    await page.goto(origin+"/exercise/"+exercise_id+"?rec="+id);
+    break;
+   }
+   assert.equal((await submit(curriculumSolutions[exercise_id].html)).status(),200);
+  }
+  assert.ok(analysisId);
+  const send=page.getByRole("button",{name:/Kirim jawaban/});
+  await send.waitFor();
+  assert.equal(await send.isDisabled(),true);
+  assert.equal(await page.locator(".cm-content").count(),0);
+  const key=curriculumSolutions[analysisId].html;
+  const select=(index:number,letter:string)=>page.locator('.analysis-panel fieldset').nth(index).locator('input[value="'+letter+'"]').check();
+  await select(0,key[0]==="A"?"B":"A");
+  for(let i=1;i<4;i++)await select(i,key[i]);
+  await page.getByText("Tersimpan otomatis",{exact:true}).waitFor();
+  await page.reload();
+  await page.getByText("4 dari 4 terjawab",{exact:true}).waitFor();
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  await page.screenshot({path:"output/validation/h01-analysis-mobile.png",fullPage:true});
+  await page.setViewportSize({width:1280,height:840});
+  await send.click();
+  await page.getByText("Nilai evaluasi H01: 75 / 100",{exact:true}).waitFor();
+  await page.screenshot({path:"output/validation/h01-analysis.png",fullPage:true});
+  await select(0,key[0]);
+  await send.click();
+  await page.getByText("Nilai evaluasi H01: 100 / 100",{exact:true}).waitFor();
+  await page.getByText(/Percobaan tambahan dicatat/).waitFor();
   await page.goto(origin+"/history");await page.getByRole("heading",{name:"Riwayat kurikulum lama",exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   await mkdir("output/validation",{recursive:true});

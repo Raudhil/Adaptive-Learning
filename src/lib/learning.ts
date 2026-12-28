@@ -100,7 +100,7 @@ export async function buildRecommendation(userId:string,tx:DB=db,requestedKc?:st
  const input={requestedKc,initialLevel:profile.knn_label,nodes,exercises,mastery,...inference,config:params.values,mode:course.mode,recent:[...new Set(attempts.map(a=>a.exercise_id))].slice(0,params.values.recentSessions),attempted:[...new Set(attempts.map(a=>a.exercise_id))],failures};
  const next=recommend(input),recId=id();
  // Store complete effective model inputs, including version, for audit and replay.
- await tx.query("INSERT INTO recommendations(id,user_id,kc_id,exercise_id,reason,inputs) VALUES($1,$2,$3,$4,$5,$6)",[recId,userId,next.kc_id,next.exercise_id,next.reason,json({curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,mastery,readiness:inference.readiness,posterior:inference.posterior,failures,mode:course.mode,recent:input.recent,attempted:input.attempted,param_version:params.version,exerciseSnapshot:exercises.map(e=>({id:e.id,kcs:e.kcs,difficulty:e.difficulty})),kcSnapshot:nodes,algorithm:"guided-v2",classId:course.id,requestedKc,initialLevel:input.initialLevel,placementModel:profile.model_version,placementMethod:profile.method})]);
+ await tx.query("INSERT INTO recommendations(id,user_id,kc_id,exercise_id,reason,inputs) VALUES($1,$2,$3,$4,$5,$6)",[recId,userId,next.kc_id,next.exercise_id,next.reason,json({curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,mastery,readiness:inference.readiness,posterior:inference.posterior,failures,mode:course.mode,recent:input.recent,attempted:input.attempted,param_version:params.version,exerciseSnapshot:exercises.map(e=>({id:e.id,kcs:e.kcs,difficulty:e.difficulty,activity_type:e.activity_type})),kcSnapshot:nodes,algorithm:"guided-v2",classId:course.id,requestedKc,initialLevel:input.initialLevel,placementModel:profile.model_version,placementMethod:profile.method})]);
  return {...next,id:recId,param_version:params.version};
 }
 // Only server-issued exercises from the current class can be opened or retried.
@@ -132,20 +132,25 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
   if(exercise.tests.length<2)throw new HttpError(409,"Instrumen otomatis belum memiliki beberapa test case yang valid.");
   const recommendation=await requireAssignment(userId,exercise.id,tx,input.recommendation_id);
   const ids=input.tests_result.map(t=>t.id);
-  if (new Set(ids).size!==exercise.tests.length || ids.length!==exercise.tests.length || exercise.tests.some(t=>!ids.includes(t.id))) throw new HttpError(400,"Hasil tes tidak sesuai latihan.");
+  if(exercise.analysis && (!/^[ABC]{4}$/.test(input.code.html)||input.code.css||input.code.js))
+    throw new HttpError(400,"Pilih satu jawaban untuk setiap pertanyaan analisis.");
+  if (!exercise.analysis && (new Set(ids).size!==exercise.tests.length || ids.length!==exercise.tests.length || exercise.tests.some(t=>!ids.includes(t.id)))) throw new HttpError(400,"Hasil tes tidak sesuai latihan.");
   const {rows:drafts}=await tx.query("SELECT * FROM drafts WHERE user_id=$1 AND exercise_id=$2",[userId,exercise.id]);
   if (!drafts[0]) throw new HttpError(409,"Buka latihan terlebih dahulu.");
   const targetKc=exercise.kcs.length===1?exercise.kcs[0].id:null;
   const rubric=targetKc&&isHtmlKC(targetKc)?await getRubricConfig(targetKc,tx):undefined;
   const assessment=gradeHtml(exercise,input.code,rubric);
   if(rubric&&!assessment)throw new HttpError(409,"Soal belum memiliki kontrak rubrik untuk versi indikator aktif. Dosen perlu mengonfigurasi atau memilih soal bawaan yang sesuai.");
-  const hints=drafts[0].hints_used,passed=input.tests_result.every(t=>t.passed)&&(!assessment||assessment.components.find(c=>c.key==="correctness")?.score===1);
+  const tests=exercise.analysis ? assessment!.components[0].indicators.map((item,i)=>({
+   id:exercise.id+"-t"+(i+1),passed:item.score===1
+  })) : input.tests_result;
+  const hints=drafts[0].hints_used,passed=tests.every(t=>t.passed)&&(!assessment||assessment.components.find(c=>c.key==="correctness")?.score===1);
   const fullHint=exercise.hints.length>0&&hints>=exercise.hints.length;
   const {rows:earlier}=await tx.query("SELECT id FROM attempts WHERE user_id=$1 AND exercise_id=$2 LIMIT 1",[userId,exercise.id]);
   const first=!earlier.length, attemptId=id(),params=await getConfig(tx);
   const duration=Math.max(0,Math.min(2147483647,Date.now()-new Date(drafts[0].started_at).getTime()));
   const selection="recommended";
-  await tx.query("INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",[attemptId,userId,exercise.id,json(input.code),passed,json(input.tests_result),hints,duration,first,selection,json({param_version:params.version,curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,evaluator:exercise.evaluator,exerciseSnapshot:exercise,assessment,fullHint,source:"client-reported",recommendation_id:recommendation?.id??null})]);
+  await tx.query("INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",[attemptId,userId,exercise.id,json(input.code),passed,json(tests),hints,duration,first,selection,json({param_version:params.version,curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,evaluator:exercise.evaluator,exerciseSnapshot:exercise,assessment,fullHint,source:exercise.analysis?"server-analysis":"client-reported",recommendation_id:recommendation?.id??null})]);
   const updates=[];
   if (first) for (const kc of exercise.kcs) {
    const {rows}=await tx.query("SELECT p_learned FROM mastery_states WHERE user_id=$1 AND kc_id=$2",[userId,kc.id]);
@@ -157,6 +162,6 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
   }
   await tx.query("UPDATE recommendations SET accepted=true WHERE id=$1 AND user_id=$2",[recommendation.id,userId]);
   const next=await buildRecommendation(userId,tx);
-  return {id:attemptId,passed,is_first:first,full_hint:fullHint,mastery:updates,next,assessment,param_version:params.version};
+  return {id:attemptId,analysisResults:exercise.analysis?tests:undefined,passed,is_first:first,full_hint:fullHint,mastery:updates,next,assessment,param_version:params.version};
  });
 }

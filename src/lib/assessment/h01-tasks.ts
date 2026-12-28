@@ -1,8 +1,11 @@
+import type { ActivityType } from "../types";
+import { analysisTasks } from "./h01-analysis";
 import type { HtmlTaskContract } from "./html-rubrics";
 
 // Jobsheet 01 section 1.2 and the mobile document skeleton in the HTML cheatsheet.
 // The same learning goal is tested with progressively less scaffolding.
 type DocumentTask = {
+  activity_type: Exclude<ActivityType,"analysis">;
   title: string;
   difficulty: 0.3 | 0.5 | 0.7;
   prompt: string;
@@ -18,6 +21,7 @@ type DocumentTask = {
 const tasks: DocumentTask[] = [
   {
     title: "Beranda perpustakaan",
+    activity_type: "completion",
     difficulty: 0.3,
     prompt: "Beranda belum memiliki judul tab. Lengkapi bagian <head> pada kerangka yang tersedia.",
     tab: "SIMPUS-Mini | Beranda",
@@ -37,6 +41,7 @@ const tasks: DocumentTask[] = [
   },
   {
     title: "Bahasa dan karakter pada katalog",
+    activity_type: "debugging",
     difficulty: 0.3,
     prompt: "Halaman katalog memakai bahasa Indonesia dan memuat aksen pada nama buku. Perbaiki bahasa dokumen dan pengodean karakter.",
     tab: "SIMPUS-Mini | Katalog Buku",
@@ -55,6 +60,7 @@ const tasks: DocumentTask[] = [
   },
   {
     title: "Judul tab dan petunjuk pendaftaran",
+    activity_type: "restructuring",
     difficulty: 0.3,
     prompt: "Judul tab dan petunjuk pendaftaran anggota tertukar tempat. Pindahkan keduanya ke bagian dokumen yang tepat.",
     tab: "SIMPUS-Mini | Pendaftaran Anggota",
@@ -73,6 +79,7 @@ const tasks: DocumentTask[] = [
   },
   {
     title: "Halaman jam layanan",
+    activity_type: "completion",
     difficulty: 0.5,
     prompt: "Ubah potongan jadwal berikut menjadi satu dokumen HTML yang dapat dibuka langsung sebagai halaman jam layanan.",
     tab: "Jam Layanan | Perpustakaan Kampus",
@@ -83,6 +90,7 @@ const tasks: DocumentTask[] = [
   },
   {
     title: "Deskripsi panduan peminjaman",
+    activity_type: "modification",
     difficulty: 0.5,
     prompt: "Halaman panduan masih memakai judul beranda. Sesuaikan judul tab dan tambahkan ringkasan halaman sebagai metadata.",
     tab: "Panduan Peminjaman | SIMPUS-Mini",
@@ -103,6 +111,7 @@ const tasks: DocumentTask[] = [
   },
   {
     title: "Katalog untuk layar ponsel",
+    activity_type: "debugging",
     difficulty: 0.5,
     prompt: "Lebar katalog terkunci pada 980 piksel. Perbaiki pengaturan layar agar mengikuti lebar perangkat dan benahi posisi metadata.",
     tab: "Buku Terbaru | SIMPUS-Mini",
@@ -124,6 +133,7 @@ const tasks: DocumentTask[] = [
   },
   {
     title: "Gabungkan dua pengumuman",
+    activity_type: "restructuring",
     difficulty: 0.7,
     prompt: "Dua halaman pengumuman tergabung dalam satu berkas. Susun ulang menjadi satu dokumen untuk ponsel dengan kedua pengumuman di dalamnya.",
     tab: "Pengumuman | Perpustakaan Kampus",
@@ -150,6 +160,7 @@ const tasks: DocumentTask[] = [
   },
   {
     title: "Perbaiki halaman kontak",
+    activity_type: "debugging",
     difficulty: 0.7,
     prompt: "Setelah pemindahan situs, halaman kontak mewarisi judul, bahasa dan pengaturan layar yang salah. Perbaiki dokumen dan tempatkan informasi kontak di dalam halaman.",
     tab: "Kontak | Perpustakaan Kampus",
@@ -172,6 +183,7 @@ const tasks: DocumentTask[] = [
   },
   {
     title: "Buat halaman koleksi digital",
+    activity_type: "from_scratch",
     difficulty: 0.7,
     prompt: "Buat halaman koleksi digital dari awal. Halaman akan dibuka di komputer maupun ponsel dan perlu memiliki ringkasan untuk mesin pencari.",
     tab: "Koleksi Digital | Perpustakaan Kampus",
@@ -180,6 +192,110 @@ const tasks: DocumentTask[] = [
     viewport: true,
     starter: "",
     hints: ["Mulai dari kerangka dokumen, lalu pisahkan informasi tab dari isi yang dibaca pengunjung.", "Periksa tiga meta di head untuk charset, viewport dan description. Setelah title dan penutup head, tulis kedua teks di body."],
+  },
+  {
+    title: "Lengkapi halaman reservasi ruang",
+    activity_type: "completion",
+    difficulty: 0.7,
+    prompt: "Lengkapi kerangka reservasi yang terpotong. Pertahankan dua teks layanan dan isi bagian yang hilang agar halaman siap dibuka di ponsel.",
+    tab: "Reservasi Ruang | SIMPUS-Mini",
+    text: ["Ruang diskusi", "Pesan ruang satu hari sebelumnya."],
+    viewport: true,
+    description: "Ketentuan reservasi ruang diskusi.",
+    starter: `<!-- Deklarasi dan pembuka dokumen -->
+  <head>
+    <meta charset="utf-8">
+    <!-- Lengkapi pengaturan layar, ringkasan, dan judul tab -->
+  </head>
+  <!-- Buka bagian konten -->
+    <h1>Ruang diskusi</h1>
+    <p>Pesan ruang satu hari sebelumnya.</p>
+  <!-- Tutup bagian konten dan dokumen -->`,
+    hints: ["Mulai dari pasangan tag yang mengapit head dan isi halaman.", "Tambahkan doctype, html dengan lang, serta pasangan body. Di head, lengkapi viewport, description dan title setelah charset."],
+  },
+  {
+    title: "Susun ulang halaman pengembalian",
+    activity_type: "restructuring",
+    difficulty: 0.5,
+    prompt: "Semua bagian halaman pengembalian sudah tersedia, tetapi urutannya tertukar. Susun ulang tanpa mengganti teks atau menambah metadata.",
+    tab: "Pengembalian | SIMPUS-Mini",
+    text: ["Pengembalian buku", "Serahkan buku di loket dua."],
+    starter: `<!doctype html>
+<html lang="id">
+  <body>
+    <meta charset="utf-8">
+    <title>Pengembalian | SIMPUS-Mini</title>
+  </body>
+  <head>
+    <h1>Pengembalian buku</h1>
+    <p>Serahkan buku di loket dua.</p>
+  </head>
+</html>`,
+    hints: ["Baca kode aslinya. Urutan yang ditampilkan browser dapat berbeda dari yang ditulis.", "Tempatkan head lebih dulu dengan charset dan title. Pindahkan judul halaman dan petunjuk loket ke body."],
+  },
+  {
+    title: "Ubah beranda menjadi halaman bantuan",
+    activity_type: "modification",
+    difficulty: 0.3,
+    prompt: "Gunakan beranda sebagai templat untuk halaman bantuan. Ganti judul tab dan isi paragraf dengan informasi layanan yang baru.",
+    tab: "SIMPUS-Mini | Bantuan",
+    text: ["Tanyakan lokasi buku kepada petugas."],
+    starter: `<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <title>SIMPUS-Mini | Beranda</title>
+  </head>
+  <body>
+    <p>Selamat datang di perpustakaan.</p>
+  </body>
+</html>`,
+    hints: ["Ada dua teks yang dibaca di tempat berbeda.", "Ubah isi title dan paragraf yang sudah ada. Pertahankan charset dan bahasa."],
+  },
+  {
+    title: "Alihkan katalog ke layanan buku audio",
+    activity_type: "modification",
+    difficulty: 0.7,
+    prompt: "Adaptasi templat katalog cetak menjadi halaman buku audio untuk ponsel. Perbarui judul tab, ringkasan dan isi halaman, lalu tambahkan pengaturan layar. Pertahankan bahasa dan charset.",
+    tab: "Buku Audio | SIMPUS-Mini",
+    text: ["Koleksi buku audio", "Gunakan headphone di ruang baca."],
+    viewport: true,
+    description: "Panduan mendengarkan buku audio di perpustakaan.",
+    starter: `<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="description" content="Daftar buku cetak.">
+    <title>Buku Cetak | SIMPUS-Mini</title>
+  </head>
+  <body>
+    <h1>Koleksi buku cetak</h1>
+    <p>Catat nomor rak.</p>
+  </body>
+</html>`,
+    hints: ["Bedakan informasi untuk tab, mesin pencari, layar ponsel dan pembaca.", "Ubah content pada description yang ada. Tambahkan viewport di head, sesuaikan title dan ganti kedua teks body."],
+  },
+  {
+    title: "Buat halaman sambutan",
+    activity_type: "from_scratch",
+    difficulty: 0.3,
+    prompt: "Mulai dengan editor kosong. Buat halaman sambutan sederhana. Urutkan deklarasi dokumen, pembuka html, head, lalu body. Satu kalimat sambutan sudah cukup.",
+    tab: "Selamat Datang",
+    text: ["Selamat datang di ruang baca."],
+    freeText: true,
+    starter: "",
+    hints: ["Gunakan kerangka pada Jobsheet 01 bagian 1.2. Tidak perlu menu, gambar, atau gaya.", "Awali dengan doctype. Di dalam html, isi head dengan charset dan title, lalu tulis sambutan dalam body."],
+  },
+  {
+    title: "Buat halaman lokasi rak",
+    activity_type: "from_scratch",
+    difficulty: 0.5,
+    prompt: "Buat dokumen baru untuk pengunjung yang mencari rak referensi dari ponsel. Tampilkan nama rak dan lokasinya.",
+    tab: "Lokasi Rak | SIMPUS-Mini",
+    text: ["Rak referensi", "Lantai dua dekat tangga."],
+    viewport: true,
+    starter: "",
+    hints: ["Pikirkan bagian yang hanya diperlukan browser dan bagian yang terlihat oleh pengunjung.", "Sertakan charset, viewport dan title di head. Letakkan nama rak serta petunjuk lokasi di body."],
   },
 ];
 
@@ -214,7 +330,7 @@ function createTask(t: DocumentTask): HtmlTaskContract {
   const solution = ["<!doctype html>", '<html lang="id">', "  <head>", ...head.map(s=>"    "+s),
     `    <title>${t.tab}</title>`, "  </head>", "  <body>", ...body.map(s=>"    "+s), "  </body>", "</html>"].join("\n");
   return {
-    kc_id:"H01", kind:"document", title:t.title, difficulty:t.difficulty, hints:t.hints,
+    kc_id:"H01", kind:"document", activity_type:t.activity_type, title:t.title, difficulty:t.difficulty, hints:t.hints,
     instructions:[t.prompt, ...lines.map((line,i)=>`${i+1}. ${line}`),
       "Gunakan HTML tanpa JavaScript. Jangan ulangi atribut atau metadata yang sama. Kutip nilai atribut, pisahkan baris tag pembuka dan gunakan indentasi konsisten."].join("\n"),
     expected:{title:t.tab, requiredText, viewport:t.viewport, description:t.description},
@@ -223,5 +339,5 @@ function createTask(t: DocumentTask): HtmlTaskContract {
 }
 
 export const h01Tasks: Record<string,HtmlTaskContract> = Object.fromEntries(
-  tasks.map((t,i) => [`simpus-h01-${i+1}-v3`, createTask(t)])
+  [...tasks.map(createTask),...analysisTasks].map((t,i) => [`simpus-h01-${i+1}-v3`, t])
 );

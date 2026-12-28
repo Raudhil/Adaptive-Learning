@@ -1,6 +1,6 @@
 # Definisi dan penilaian KC HTML
 
-Pembaruan H01 pada 24 Desember 2026. Kesembilan tugas tercantum di `src/lib/assessment/h01-tasks.ts`. Definisi dan indikator seluruh KC HTML ada di `src/lib/assessment/html-rubrics.ts`. Evaluator `grade-html.ts` memeriksa H01 melalui `document-source.ts` dan H02–H05 melalui `target-source.ts` serta `grade-targets.ts`.
+Pembaruan H01 pada 28 Desember 2026. Bank H01 tercantum di `src/lib/assessment/h01-tasks.ts` dan `src/lib/assessment/h01-analysis.ts`. Definisi dan indikator seluruh KC HTML ada di `src/lib/assessment/html-criteria.ts`. Evaluator `grade-html.ts` memeriksa H01 melalui `document-source.ts` dan H02–H05 melalui `target-source.ts` serta `grade-targets.ts`.
 
 ## 1. Pembagian kemampuan
 
@@ -83,17 +83,27 @@ Ringkasan menampilkan maksimal lima saran. Buka **Rincian indikator** untuk meli
 
 ## 3. Kontrak latihan
 
+Setiap sel memuat nomor soal H01 dan konteksnya. Nomor 1–9 mempertahankan ID, instruksi dan solusi sebelumnya.
+
+| Aktivitas | Mudah | Sedang | Sulit |
+|---|---|---|---|
+| Melengkapi kode | 1 · Judul beranda | 4 · Jam layanan | 10 · Reservasi ruang |
+| Memperbaiki kesalahan | 2 · Bahasa dan karakter | 6 · Katalog ponsel | 8 · Halaman kontak |
+| Menyusun ulang | 3 · Judul dan petunjuk | 11 · Pengembalian | 7 · Dua pengumuman |
+| Memodifikasi | 12 · Bantuan | 5 · Panduan peminjaman | 13 · Buku audio |
+| Menulis dari awal | 14 · Sambutan | 15 · Lokasi rak | 9 · Koleksi digital |
+| Analisis kode | 16 · Kartu anggota | 17 · Daftar tunggu | 18 · Audit halaman rak |
+
+Soal 1–15 memakai editor dan rubrik tiga komponen. Soal 16–18 menampilkan sumber tetap dan empat pertanyaan pilihan ganda tentang kerangka, bahasa atau metadata, judul tab dan isi halaman. Setiap keputusan benar mendapat 25 poin. Tidak ada nilai format atau efisiensi untuk jawaban pilihan ganda. Empat jawaban wajib diisi sebelum pengiriman. Server memeriksa pilihan dan mengembalikan penjelasan per indikator. Seperti pada soal kode, observasi BKT positif memerlukan kelulusan penuh pada percobaan pertama tanpa hint solusi.
+
 | KC | Latihan 1 | Latihan 2 | Latihan 3 |
 |---|---|---|---|
-| H01 mudah | Beranda perpustakaan | Bahasa dan karakter pada katalog | Judul tab dan petunjuk pendaftaran |
-| H01 sedang | Halaman jam layanan | Deskripsi panduan peminjaman | Katalog untuk layar ponsel |
-| H01 sulit | Gabungkan dua pengumuman | Perbaiki halaman kontak | Buat halaman koleksi digital |
 | H02 | Landmark beranda | Form anggota yang berlabel | Hierarki katalog |
 | H03 | Menu beranda | Menu halaman buku | Kembali dari form anggota |
 | H04 | Katalog buku | Daftar anggota | Riwayat peminjaman |
 | H05 | Form stok buku | Identitas anggota | Tahun dan kategori |
 
-Satu KC H01 mencakup sembilan soal `simpus-h01-1-v3` sampai `simpus-h01-9-v3` dengan indikator `h01-criteria-v4`. H02–H05 memakai 12 soal v2 dan indikator v3. Nilai kesulitan 0,3/0,5/0,7 adalah usulan yang masih perlu dikalibrasi.
+H01 memakai ID `simpus-h01-1-v3` sampai `simpus-h01-18-v3`, dengan indikator `h01-criteria-v4` untuk kode dan `h01-analysis-v1` untuk analisis. H02–H05 memakai 12 soal v2 dan indikator v3. Nilai kesulitan 0,3/0,5/0,7 adalah usulan yang masih perlu dikalibrasi.
 
 Soal 1–3 meminta perbaikan terarah pada kode yang tersedia. Soal 4–6 memerlukan penyusunan dokumen dari fragmen atau penyesuaian metadata. Soal 7–9 meminta penggabungan dua halaman, perbaikan beberapa kesalahan, dan penulisan dokumen dari editor kosong. Soal tetap mengukur kerangka HTML walaupun memakai nama halaman katalog atau pendaftaran.
 
@@ -123,7 +133,7 @@ Perubahan bobot berikutnya membuat versi baru pada `kc_assessment_rubrics` dan h
 
 ## 6. Verifikasi
 
-- Unit evaluator: seluruh 21 solusi lengkap bernilai 100, kode awal/kosong bernilai 0; kesalahan target mendapat skor parsial; batas H01/H02/H03/H05 diuji.
+- Unit evaluator: seluruh 30 solusi lengkap bernilai 100, kode awal/kosong bernilai 0; kesalahan target mendapat skor parsial; batas H01/H02/H03/H05 diuji.
 - Integrasi database: hasil dihitung server, perubahan penguasaan hanya pada KC utama, nilai historis tidak berubah, versi bobot independen per KC, migrasi aditif dan idempoten.
 - Browser: tes kode asli H01, tes DOM KC lain, rincian indikator mahasiswa, lima rubrik dosen dan penyimpanan bobot dengan validasi total 100%.
 

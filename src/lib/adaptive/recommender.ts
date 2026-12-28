@@ -51,7 +51,7 @@ export function recommend(input: RecommendationInput) {
   const distance=(e:Exercise)=>initialLevel
     ? Math.abs(e.difficulty-({pemula:.3,menengah:.5,mahir:.7})[initialLevel])
     : Math.abs(prediction(e)-config.targetCorrect);
-  choices.sort((a,b)=>(mode==="control"?0:distance(a)-distance(b))||a.id.localeCompare(b.id));
+  choices.sort((a,b)=>(mode==="control"?0:distance(a)-distance(b))||a.id.localeCompare(b.id,"en",{numeric:true}));
   const exercise=choices[0];
   if(initialLevel && exercise){
     const difficulty=exercise.difficulty<.4?"mudah":exercise.difficulty<.6?"sedang":"sulit";

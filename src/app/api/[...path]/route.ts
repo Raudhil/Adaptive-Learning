@@ -84,7 +84,7 @@ async function handle(request:Request,context:Context) {
   }
   if (route==="attempts"&&method==="POST") {
    await requireUser(["student"]);
-   const input=z.object({exercise_id:z.string(),code:codeSchema,tests_result:z.array(z.object({id:z.string(),passed:z.boolean(),error:z.string().max(1000).optional()})).min(1).max(15),selection:z.enum(["recommended","manual"]),recommendation_id:z.string().optional()}).parse(await body(request));
+   const input=z.object({exercise_id:z.string(),code:codeSchema,tests_result:z.array(z.object({id:z.string(),passed:z.boolean(),error:z.string().max(1000).optional()})).max(15),selection:z.enum(["recommended","manual"]),recommendation_id:z.string().optional()}).parse(await body(request));
    return ok(await recordAttempt(user.id,input));
   }
   if (route==="mastery"&&method==="GET") {
@@ -190,7 +190,7 @@ async function handle(request:Request,context:Context) {
     const exercises=await getExercises();
     if(user.role!=="student")return ok(exercises);
     const current=await assignment(user.id);
-    return ok(exercises.filter(e=>e.id===current?.exercise_id).map(e=>({...e,hints:e.hints.map(()=>"Petunjuk tersedia melalui tombol hint.")})));
+    return ok(exercises.filter(e=>e.id===current?.exercise_id).map(e=>({...e,tests:e.analysis?e.tests.map(t=>({...t,script:""})):e.tests,hints:e.hints.map(()=>"Petunjuk tersedia melalui tombol hint.")})));
    }
    await requireUser(["lecturer","admin"]);
    if (method==="DELETE") {

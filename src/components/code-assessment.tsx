@@ -1,5 +1,5 @@
 import type { CodeAssessment,RubricWeights } from "@/lib/types";
-import { getHtmlComponents,HTML_KC_DEFINITIONS,isHtmlKC } from "@/lib/assessment/html-rubrics";
+import { getHtmlComponents,HTML_KC_DEFINITIONS,isHtmlKC } from "@/lib/assessment/html-criteria";
 
 const number=(value:number)=>value.toLocaleString("id-ID",{maximumFractionDigits:4});
 
@@ -9,6 +9,7 @@ export function HtmlRubricGuide({kcId,weights}:{kcId:string;weights:RubricWeight
  const components=getHtmlComponents(kcId).map(c=>({...c,weight:weights[c.key]}));
  return <section className="rubric-guide kc-rubric" aria-labelledby={`rubric-heading-${kcId}`}>
   <h3 id={`rubric-heading-${kcId}`}>Rubrik {kcId}</h3>
+  {kcId==="H01"&&<p>Analisis kode menggunakan empat pertanyaan, masing-masing 25 poin. Bobot di bawah berlaku untuk latihan menulis atau menyunting HTML.</p>}
   <p><strong>Kemampuan yang diukur:</strong> {definition.ability}</p>
   <p className="muted"><strong>Batas penilaian:</strong> {definition.boundary}</p>
   <p className="muted"><strong>Prasyarat:</strong> {definition.prerequisites.length?definition.prerequisites.join(", "):"Tidak ada prasyarat KC HTML."} Bagian pendukung yang disediakan dalam kode awal tidak diberi skor KC tersendiri.</p>
@@ -39,6 +40,13 @@ export function SourceResult({assessment}:{assessment?:CodeAssessment|null}) {
 
 export function AssessmentBreakdown({assessment}:{assessment:CodeAssessment|null|undefined}) {
  if(!assessment)return null;
+ if(assessment.criteria_version==="h01-analysis-v1")return <div className="code-assessment">
+  <h3>Nilai evaluasi H01: {assessment.total} / 100</h3>
+  <p>Setiap jawaban benar bernilai 25 poin.</p>
+  {assessment.components[0].indicators.map((item,i)=><p key={item.id}>
+   <strong>{i+1}. {item.score?"Benar":"Belum tepat"}</strong> · {item.description}
+  </p>)}
+ </div>;
  const issues=new Map<string,string[]>();
  if(assessment.criteria_version?.endsWith("-criteria-v3") || assessment.criteria_version==="h01-criteria-v4"){
   for(const component of assessment.components){

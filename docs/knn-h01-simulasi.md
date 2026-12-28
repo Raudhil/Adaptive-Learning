@@ -5,8 +5,8 @@ Paket ini berisi contoh buatan untuk menguji alur aplikasi. Seluruh identitas be
 ## Mulai di sini
 
 1. Buka `bank-soal-h01.md` untuk membaca soal, kode awal, petunjuk, contoh solusi dan daftar tes. Berkas ini memuat kunci jawaban untuk peninjau.
-2. Buka `pretest.csv` untuk melihat satu baris per mahasiswa. Cocokkan `student_id` dengan `latihan-h01.csv` untuk melihat sembilan pengerjaannya.
-3. Pilih sebuah `variant_id` dan cari nilai itu di kolom `id` dalam `bukti-jawaban.jsonl` untuk melihat kode asli beserta alasan penilaian. Satu baris JSON berisi satu variasi jawaban untuk satu soal. Banyak mahasiswa dapat memakai variasi yang sama.
+2. Buka `pretest.csv` untuk melihat satu baris per mahasiswa. Cocokkan `student_id` dengan `latihan-h01.csv` untuk melihat 18 pengerjaannya.
+3. Pilih sebuah `variant_id` dan cari nilai itu di kolom `id` dalam `bukti-jawaban.jsonl` untuk melihat kode HTML atau pilihan analisis beserta alasan penilaian. Satu baris JSON berisi satu variasi jawaban untuk satu soal. Banyak mahasiswa dapat memakai variasi yang sama.
 4. Baca `contoh-tetangga.json` untuk melihat satu contoh pencarian lima tetangga pada soal deskripsi panduan peminjaman. `ringkasan.json` memuat hitungan, daftar fitur, rubrik dan parameter.
 
 Jalankan `npm run data:h01` di direktori proyek untuk membuat ulang data di `output/knn-h01-simulasi/`. Generator memakai seed tetap 20261224 tanpa membaca atau mengubah database aplikasi.
@@ -36,12 +36,13 @@ Instrumen `simpus-html-mcq-v1` berisi lima pertanyaan HTML yang sudah ada. Penge
 
 ## Riwayat latihan
 
-Setiap mahasiswa mengerjakan sembilan soal berbeda secara manual, satu kali per soal. Ini skenario cakupan penuh agar setiap soal memiliki 10.000 contoh. Urutan memprioritaskan soal yang mendekati tingkat penguasaan saat itu dengan sebagian pemilihan acak. Kesulitan dan peluang kesalahan, penggunaan petunjuk serta waktu pengerjaan merupakan asumsi simulasi. Sesi ini dapat berlanjut sesudah ambang penguasaan tercapai. Untuk meniru sesi yang berhenti pada penguasaan pertama, potong setiap riwayat tepat setelah `mastered=1` yang pertama.
+Ada 180.000 baris untuk 10.000 profil. Setiap profil mengerjakan 18 soal berbeda, satu kali per soal. Langkah 1–9 mempertahankan riwayat lama dengan ID bukti berawalan `v`. Langkah 10–18 memakai soal tambahan dengan ID bukti berawalan `a` dan seed 20261225. Kolom `next_*` langkah kesembilan menghubungkan kedua bagian. Karena urutan dua bagian ini tetap, hindari menyimpulkan efektivitas aktivitas dari perbedaan hasil antarkelompok soal. Ini skenario cakupan penuh agar setiap soal memiliki 10.000 contoh. Urutan memprioritaskan soal yang mendekati tingkat penguasaan saat itu dengan sebagian pemilihan acak. Kesulitan dan peluang kesalahan, penggunaan petunjuk serta waktu pengerjaan merupakan asumsi simulasi. Sesi ini dapat berlanjut sesudah ambang penguasaan tercapai. Untuk meniru sesi yang berhenti pada penguasaan pertama, potong setiap riwayat tepat setelah `mastered=1` yang pertama.
 
 | Kolom | Cara membaca |
 |---|---|
 | student_id, split | Identitas sintetis dan kelompok train, validation atau test. Semua percobaan satu mahasiswa berada di satu kelompok. |
 | kc_id, step, exercise_id | H01, urutan dalam riwayat dan ID soal. Setiap baris adalah percobaan pertama pada soal tersebut. |
+| activity_type, next_activity_type | Jenis aktivitas saat ini dan berikutnya. Kode yang tersedia adalah `completion`, `debugging`, `restructuring`, `modification`, `from_scratch`, dan `analysis`. |
 | difficulty | 0,3 mudah, 0,5 sedang, 0,7 sulit. Angka pengembangan ini masih perlu diuji. |
 | initial_level, p_before, p_after | Level KNN awal dan probabilitas penguasaan BKT sebelum dan sesudah pengamatan. |
 | duration_s, avg_time_s, avg_time_norm | Durasi soal, rata-rata durasi sampai soal ini dan rata-rata dibagi 1.200 detik, batas durasi simulasi. |
@@ -56,7 +57,9 @@ Setiap mahasiswa mengerjakan sembilan soal berbeda secara manual, satu kali per 
 | correctness, efficiency, quality, total | Rata-rata tiga kelompok indikator pada skala 0–1 dan nilai tugas pada skala 0–100. |
 | next_exercise_id, next_difficulty, next_observed_correct | Soal setelahnya, tingkat kesulitannya dan hasil observasi mandiri pada soal tersebut. Kosong di akhir riwayat. |
 
-Generator mengubah contoh HTML, lalu menjalankan evaluator H01 yang sama dengan aplikasi. Skor setiap indikator adalah 1, 0,5 atau 0. Nilai tugas dihitung dengan `60 × correctness + 20 × efficiency + 20 × quality`. Kode awal tanpa perubahan yang dinilai mendapat nol. Setiap variasi juga diperiksa dengan ekspresi tes bawaan. BKT memakai fungsi pembaruan aplikasi dengan learn 0,15, slip 0,10 dan guess 0,20.
+Untuk `analysis`, bukti JSONL memuat `answers` berupa empat huruf A/B/C sesuai urutan pertanyaan di bank soal. Kolom C1–C4 bernilai 0 atau 1. Nilai total adalah 25 kali jumlah jawaban benar. E1–E2, Q1–Q2, efficiency dan quality dibiarkan kosong karena tidak ada kode yang ditulis. Lewati fitur tersebut saat menghitung jarak pada soal analisis. Hasil evaluasi kosong tidak berarti nol.
+
+Untuk 15 soal lain, generator mengubah contoh HTML, lalu menjalankan evaluator H01 yang sama dengan aplikasi. Skor setiap indikator adalah 1, 0,5 atau 0. Nilai tugas dihitung dengan `60 × correctness + 20 × efficiency + 20 × quality`. Kode awal tanpa perubahan yang dinilai mendapat nol. Setiap variasi juga diperiksa dengan ekspresi tes bawaan. BKT memakai fungsi pembaruan aplikasi dengan learn 0,15, slip 0,10 dan guess 0,20.
 
 ## Contoh KNN saat latihan
 

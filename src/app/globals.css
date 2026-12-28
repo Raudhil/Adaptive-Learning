@@ -30,3 +30,14 @@
 @media(max-width:600px){.rubric-weights-grid{grid-template-columns:1fr}}
 
 .prereq-grid{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+
+.analysis-panel{align-items:start}
+.analysis-panel .card{min-width:0}
+.analysis-panel pre{background:#132538;color:#eef5ff;padding:16px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.analysis-panel fieldset{min-width:0;padding:0;border:none;margin:18px 0}
+.analysis-panel legend{font-weight:600;margin-bottom:6px}
+.analysis-panel label{display:flex;flex-direction:row;align-items:baseline;font-weight:400;gap:10px;cursor:pointer;padding:10px 12px;border:1px solid #dce4eb;border-radius:8px;margin:6px 0 0;overflow-wrap:anywhere}
+@media(min-width:801px) and (min-height:620px){.analysis-panel>.card:first-child{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto}}
+.analysis-panel label:has(:checked){border-color:#16725b;background:#edf9f4;color:#185543}
+.analysis-panel input[type=radio]{width:auto;flex-shrink:0;margin:0;accent-color:#16725b}
+.analysis-results{margin-top:18px}

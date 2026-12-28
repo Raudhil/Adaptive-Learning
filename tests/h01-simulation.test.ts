@@ -29,20 +29,35 @@ test("H01 simulated indicators reproduce the app grade and follow the first obse
  assert.deepEqual(trajectories[0],repeat.trajectory(repeat.profiles[0]));
  const evidence=new Map(Array.from(run.variants.values(),v=>[v.id,v]));
  for (const rows of trajectories){
-  assert.equal(new Set(rows.map(row=>row.exercise_id)).size,9);
+  assert.equal(new Set(rows.map(row=>row.exercise_id)).size,18);
+  assert.equal(new Set(rows.map(row=>row.activity_type)).size,6);
   for (const [i,row] of rows.entries()){
+   assert.equal(row.variant_id[0],i<9?"v":"a");
+   assert.equal(evidence.get(row.variant_id)?.exercise,row.exercise_id);
    assert.equal(row.step,i+1);
    assert.equal(row.p_before,i?rows[i-1].p_after:defaultConfig.initialByLevel[row.initial_level]);
    assert.ok(Math.abs(updateBKT(row.p_before,!!row.observed_correct,defaultConfig.bkt)-row.p_after)<1e-7);
    assert.equal(row.observed_correct,Number(row.passed && row.hints_used<3));
    assert.equal(row.passed,Number(row.correctness===1));
-   assert.equal(row.total,15*(row.C1+row.C2+row.C3+row.C4)+10*(row.E1+row.E2+row.Q1+row.Q2));
+   if(row.activity_type==="analysis"){
+    assert.equal(row.total,25*(row.C1+row.C2+row.C3+row.C4));
+    assert.equal(row.efficiency,undefined);
+    assert.equal(row.quality,undefined);
+   } else assert.equal(row.total,15*(row.C1+row.C2+row.C3+row.C4)+10*(row.E1!+row.E2!+row.Q1!+row.Q2!));
    assert.equal(row.total,evidence.get(row.variant_id)!.grade.total);
-   for(const feature of practiceFeatures)assert.ok(row[feature]>=0 && row[feature]<=1);
+   for(const feature of practiceFeatures){
+     const value=row[feature];
+     if(row.activity_type==="analysis"&&/^[EQ]/.test(feature))assert.equal(value,undefined);
+     else assert.ok(value!==undefined&&value>=0&&value<=1);
+   }
   }
  }
  const query=trajectories.find(t=>t[0].split==="test")![0];
  const history=trajectories.flatMap(t=>t.slice(0,-1).map((current,i)=>({current,next:t[i+1]})));
+ const analysis=history.find(({current})=>current.split==="test"&&current.activity_type==="analysis")!;
+ const matches=nearestExample(analysis.current,history);
+ assert.equal(matches.length,5);
+ assert.ok(matches.every(n=>Number.isFinite(n.distance)&&n.next_activity_type));
  const neighbors=nearestExample(query,history);
  assert.equal(neighbors.length,5);
  assert.equal(new Set(neighbors.map(n=>n.student_id)).size,5);

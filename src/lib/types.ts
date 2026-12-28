@@ -7,7 +7,12 @@ export type KC = { id: string; code: string; name: string; module: Module; posit
  curriculum_version?:string; description?:string; importance_weight?:number; weight_reason?:string; difficulty_level?:"Beginner"|"Intermediate"|"Advanced";
  sources?:string[]; external_prerequisites?:string[]; assessment_ready?:boolean; assessment_note?:string };
 export type TestCase = { id: string; description: string; script: string; timeout_ms: number };
-export type Exercise = { id: string; title: string; instructions: string; starter_code: Code; difficulty: number; hints: string[]; kcs: { id: string; weight: number }[]; tests: TestCase[];
+export type ActivityType = "completion" | "debugging" | "restructuring" | "modification" | "from_scratch" | "analysis";
+export type AnalysisPrompt = {
+ snippet:string;
+ questions:{prompt:string; options:[string,string,string]}[];
+};
+export type Exercise = { activity_type?:ActivityType; analysis?:AnalysisPrompt; id: string; title: string; instructions: string; starter_code: Code; difficulty: number; hints: string[]; kcs: { id: string; weight: number }[]; tests: TestCase[];
  curriculum_version?:string; evaluator?:"dom"|"js"|"source"; assessment_ready?:boolean; assessment_note?:string; sources?:string[] };
 export type BKTParams = { initial: number; learn: number; guess: number; slip: number };
 export type TrainingRow = { id: string; features: number[]; label: Level; pilot_label_id?: string; instrument_version?:string };

@@ -240,7 +240,7 @@ function form({source:s,expected:e,add}: Context) {
 }
 
 export function gradeTargets(task: HtmlTaskContract, source: TargetSource, add: Check, native: boolean) {
-  if (task.kind==="document") throw Error("Gunakan evaluator dokumen untuk H01.");
+  if (task.kind==="document" || task.kind==="analysis") throw Error("Gunakan evaluator H01.");
   const evaluate = {landmarks, hierarchy:landmarks, labels, links, table, form}[task.kind];
   const {evidence,complete} = evaluate({source,expected:task.expected,add});
   source.structure(add);

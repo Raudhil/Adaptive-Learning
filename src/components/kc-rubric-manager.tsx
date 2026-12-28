@@ -1,7 +1,7 @@
 "use client";
 import { useEffect,useState } from "react";
 import type { AssessmentComponent,RubricConfig,RubricWeights } from "@/lib/types";
-import { getHtmlComponents,isHtmlKC } from "@/lib/assessment/html-rubrics";
+import { getHtmlComponents,isHtmlKC } from "@/lib/assessment/html-criteria";
 import { HtmlRubricGuide } from "./code-assessment";
 import { api } from "./api";
 

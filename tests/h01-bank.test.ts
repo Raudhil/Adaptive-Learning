@@ -19,15 +19,32 @@ function verify(ex:Exercise,html:string,expected:boolean) {
   return result;
 }
 
-test("H01 has nine distinct, gradable exercises with three levels, hints and versioned checks",()=>{
-  assert.deepEqual(tasks.map(t=>t.difficulty),[.3,.3,.3,.5,.5,.5,.7,.7,.7]);
-  assert.equal(new Set(tasks.map(t=>t.title)).size,9);
-  assert.equal(new Set(tasks.map(t=>t.starter_code.html)).size,9);
+test("H01 has eighteen distinct, gradable exercises with three levels, hints and versioned checks",()=>{
+  assert.equal(new Set(tasks.map(t=>t.title)).size,18);
+  for(const difficulty of [.3,.5,.7]){
+    assert.deepEqual(tasks.filter(t=>t.difficulty===difficulty).map(t=>t.activity_type).sort(),
+      ["analysis","completion","debugging","from_scratch","modification","restructuring"]);
+  }
   for (const ex of tasks) {
     exerciseSchema.parse(ex);
     const {expected}=HTML_TASK_CONTRACTS[ex.id];
     assert.deepEqual(ex.kcs,[{id:"H01",weight:1}]);
     assert.equal(ex.hints.length,3);
+    if(ex.analysis){
+      assert.equal(ex.analysis.questions.length,4);
+      assert.equal(verify(ex,"",false).total,0);
+      const key=htmlSolutions[ex.id].html;
+      assert.equal(verify(ex,key,true).total,100);
+      for(let i=0;i<4;i++){
+        const wrong=key.slice(0,i)+(key[i]==="A"?"B":"A")+key.slice(i+1);
+        const result=verify(ex,wrong,false);
+        assert.equal(result.total,75);
+        assert.equal(result.components[0].indicators[i].score,0);
+        assert.equal(result.components.length,1);
+      }
+      continue;
+    }
+    assert.equal(ex.starter_code.html==="",ex.activity_type==="from_scratch");
     assert.ok(ex.instructions.includes(expected.title!));
     assert.equal(verify(ex,ex.starter_code.html,false).total,0);
     assert.equal(verify(ex,"<!-- Catatan -->\n"+ex.starter_code.html.replaceAll("  ","    "),false).total,0);
@@ -49,7 +66,7 @@ test("H01 has nine distinct, gradable exercises with three levels, hints and ver
 });
 
 test("H01 checks the requested head metadata without dictating attribute order, tag case or body wrappers",()=>{
-  for (const ex of tasks) {
+  for (const ex of tasks.filter(e=>!e.analysis)) {
     const {expected}=HTML_TASK_CONTRACTS[ex.id];
     const html=htmlSolutions[ex.id].html;
     if (expected.viewport) {

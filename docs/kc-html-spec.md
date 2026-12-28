@@ -51,19 +51,21 @@ Satu *Knowledge Component* (KC) mewakili satu kemampuan yang dapat diamati. Seti
 
 | KC | Latihan bawaan | Versi soal dan indikator |
 |---|---|---|
-| H01 | 9 soal. Kerangka, bahasa dan judul pada 1–3. Jadwal, deskripsi dan viewport pada 4–6. Integrasi dan penulisan mandiri pada 7–9. | `simpus-h01-{1..9}-v3`, `h01-criteria-v4` |
+| H01 | 18 soal. Lima jenis aktivitas dengan editor HTML (1–15) dan analisis kode tanpa editor (16–18). Lihat [matriks aktivitas](html-kc-assessment.md#3-kontrak-latihan). | `simpus-h01-{1..18}-v3`, `h01-criteria-v4` atau `h01-analysis-v1` |
 | H02 | Landmark beranda, form anggota berlabel, hierarki katalog | `simpus-h02-{1..3}-v2`, `h02-criteria-v3` |
 | H03 | Menu beranda, menu halaman buku, tautan kembali dari form anggota | `simpus-h03-{1..3}-v2`, `h03-criteria-v3` |
 | H04 | Katalog buku, daftar anggota, riwayat peminjaman | `simpus-h04-{1..3}-v2`, `h04-criteria-v3` |
 | H05 | Stok buku, identitas anggota, tahun dan kategori | `simpus-h05-{1..3}-v2`, `h05-criteria-v3` |
 
-Saat ini terdapat 10 materi dan 21 latihan aktif. Kesulitan awal 0,3 / 0,5 / 0,7 mewakili mudah / sedang / sulit. H01 memiliki tiga soal per tingkat, H02–H05 masing-masing satu per tingkat. Jumlah ini belum memenuhi arahan 6–8 variasi per KC untuk H02–H05. Nilai kesulitan perlu dikalibrasi.
+Saat ini terdapat 10 materi dan 30 latihan aktif. Kesulitan awal 0,3 / 0,5 / 0,7 mewakili mudah / sedang / sulit. H01 memiliki enam soal per tingkat, H02–H05 masing-masing satu per tingkat. Jumlah ini belum memenuhi arahan 6–8 variasi per KC untuk H02–H05. Nilai kesulitan perlu dikalibrasi.
 
 Kontrak mengikat ID soal, instruksi persis, KC tunggal, kode awal, target, tes, petunjuk dan solusi acuan. Tolak kontrak yang tidak cocok sebelum penilaian. H01 memeriksa sumber asli, termasuk tag yang diabaikan parser. H02–H05 memadukan tes DOM terisolasi dengan pemeriksaan sumber di server. Semua tugas HTML meminta penyelesaian tanpa JavaScript. Uji persyaratan fungsional dan terima variasi yang setara sejauh diizinkan kontrak.
 
 Rujukan kode tersedia di [definisi rubrik dan kontrak](../src/lib/assessment/html-rubrics.ts), [bank H01](../src/lib/assessment/h01-tasks.ts), [pembentukan latihan](../src/lib/assessment/html-exercises.ts) dan [panduan penilaian saat ini](html-kc-assessment.md).
 
 ## 3. Rubrik tiga komponen
+
+Rubrik ini berlaku untuk jawaban berupa kode. Pada soal analisis H01, empat keputusan C1–C4 masing-masing bernilai 25 poin. Server menilai keempat pilihan. Pengiriman yang belum lengkap ditolak. Hanya empat jawaban benar tanpa solusi lengkap yang memberi observasi BKT positif pada percobaan pertama. Efisiensi dan kualitas penulisan tidak diukur untuk analisis.
 
 ### Bobot awal untuk seluruh KC
 
@@ -272,7 +274,7 @@ Gunakan transaksi untuk perubahan yang saling bergantung. Pertahankan keunikan o
 
 | Uji penerimaan | Hasil yang diharapkan |
 |---|---|
-| Solusi, kode awal dan kode kosong seluruh 21 soal | 100, 0 dan 0 dengan bobot awal |
+| Solusi, kode awal dan kode kosong seluruh 30 soal | 100, 0 dan 0 dengan bobot awal |
 | Salah hubungan label saja | H05 tetap 100. H02 soal 2 menargetkan 90 sesuai usulan pencegahan penalti ganda. |
 | Salah lalu benar pada ID sama | Satu observasi 0, satu transisi, kedua hasil pengiriman tetap tersedia |
 | Dua pengiriman valid bersamaan pada ID sama | Hanya pengiriman pertama yang diterima dalam transaksi menghasilkan observasi dan transisi |

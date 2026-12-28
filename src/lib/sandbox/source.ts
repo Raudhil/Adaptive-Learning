@@ -19,5 +19,5 @@ export function analyzeSource(code:Code) {
    for(const [key,value] of Object.entries(n)){if(["loc","start","end","comments","tokens","leadingComments","trailingComments"].includes(key))continue;if(Array.isArray(value))pending.push(...value);else if(value&&typeof value==="object")pending.push(value);}
   }
  }catch(e){syntaxError=(e as Error).message;}
- return {html:{doctype,errors,tags,h01},js:{counts,syntaxError,statements:Object.entries(counts).filter(([k])=>k.endsWith("Statement")||k.endsWith("Declaration")).reduce((n,[,v])=>n+v,0)}};
+ return {analysisAnswer:/^[ABC]{4}$/.test(code.html)&&!code.js&&!code.css?code.html:"",html:{doctype,errors,tags,h01},js:{counts,syntaxError,statements:Object.entries(counts).filter(([k])=>k.endsWith("Statement")||k.endsWith("Declaration")).reduce((n,[,v])=>n+v,0)}};
 }

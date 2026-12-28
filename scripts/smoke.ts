@@ -21,7 +21,7 @@ const timings:{endpoint:string;ms:number}[]=[];
 let server:ReturnType<typeof spawn>|undefined;
 // Use the same student endpoints to complete any remaining prerequisites in the synthetic cohort.
 async function reachKC(role:string,kc:string){
- for(let n=0;n<21;n++){
+ for(let n=0;n<seedExercises.length;n++){
   const requested=await call(role,"recommendation","POST",{kc_id:kc});
   if(requested.exercise_id)return requested.exercise_id;
   const next=await call(role,"recommendation");

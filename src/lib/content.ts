@@ -1,5 +1,6 @@
 import { db, type DB } from "./db";
 import type { Exercise, KC, ModelConfig } from "./types";
+import { HTML_TASK_CONTRACTS } from "./assessment/html-rubrics";
 import { ACTIVE_MODULES } from "./curriculum";
 export async function getKCs(tx:DB=db):Promise<KC[]> {
  const [{rows:nodes},{rows:edges}]=await Promise.all([tx.query("SELECT * FROM knowledge_components WHERE curriculum_version=COALESCE((SELECT version FROM curriculum_versions WHERE active),'legacy-srs-v1') AND module=ANY($1::text[]) ORDER BY position,code",[ACTIVE_MODULES]),tx.query("SELECT * FROM kc_prerequisites ORDER BY prereq_kc_id")]);
@@ -8,7 +9,7 @@ export async function getKCs(tx:DB=db):Promise<KC[]> {
 export async function getExercises(tx:DB=db):Promise<Exercise[]> {
  const [{rows:items},{rows:kcs},{rows:tests},nodes]=await Promise.all([tx.query("SELECT * FROM exercises WHERE curriculum_version=COALESCE((SELECT version FROM curriculum_versions WHERE active),'legacy-srs-v1') AND superseded_by IS NULL ORDER BY id"),tx.query("SELECT * FROM exercise_kc ORDER BY kc_id"),tx.query("SELECT * FROM test_cases ORDER BY id"),getKCs(tx)]);
  const activeIds=new Set(nodes.map(k=>k.id));
- return items.map(e=>({...e,kcs:kcs.filter(k=>k.exercise_id===e.id).map(k=>({id:k.kc_id,weight:k.weight})),tests:tests.filter(t=>t.exercise_id===e.id)})).filter(e=>e.kcs.length>0&&e.kcs.every(k=>activeIds.has(k.id))) as Exercise[];
+ return items.sort((a,b)=>a.id.localeCompare(b.id,"en",{numeric:true})).map(e=>({...e,activity_type:HTML_TASK_CONTRACTS[e.id]?.activity_type,analysis:HTML_TASK_CONTRACTS[e.id]?.analysis,kcs:kcs.filter(k=>k.exercise_id===e.id).map(k=>({id:k.kc_id,weight:k.weight})),tests:tests.filter(t=>t.exercise_id===e.id)})).filter(e=>e.kcs.length>0&&e.kcs.every(k=>activeIds.has(k.id))) as Exercise[];
 }
 export async function getMaterials(tx:DB=db) {
  const ids=(await getKCs(tx)).map(k=>k.id);

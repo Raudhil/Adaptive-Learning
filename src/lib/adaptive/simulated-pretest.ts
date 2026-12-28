@@ -7,9 +7,7 @@ export type Profile={split:Split; reference:TrainingRow; answers:number[]; abili
 const levels:Level[]=["pemula","menengah","mahir"];
 export const clamp=(v:number,low=0,high=1)=>Math.max(low,Math.min(high,v));
 
-// The distributions below are deliberate simulation assumptions, not fitted student parameters.
-export function simulatedCohort(count:number,initialSeed=seed) {
-  if(!Number.isSafeInteger(count)||count<30)throw Error("Minimal 30 profil untuk simulasi.");
+export function simulationRandom(initialSeed:number) {
   let state=initialSeed>>>0;
   function random(){
     state=(Math.imul(1664525,state)+1013904223)>>>0;
@@ -17,6 +15,13 @@ export function simulatedCohort(count:number,initialSeed=seed) {
   }
   const choose=<T>(items:T[])=>items[Math.floor(random()*items.length)];
   const noise=()=>(random()+random()+random()-1.5);
+  return {random,choose,noise};
+}
+
+// The distributions below are deliberate simulation assumptions, not fitted student parameters.
+export function simulatedCohort(count:number,initialSeed=seed) {
+  if(!Number.isSafeInteger(count)||count<30)throw Error("Minimal 30 profil untuk simulasi.");
+  const {random,choose,noise}=simulationRandom(initialSeed);
   function createProfile(i:number):Profile {
     // The three simulated labels overlap in their *observed* pretest scores.
     const group=i%3,ability=.05+(group+random())*.3;

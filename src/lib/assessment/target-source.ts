@@ -69,7 +69,7 @@ function owned(kind: HtmlTaskContract["kind"], tag: string, name: string) {
 }
 
 export function readTargets(task: HtmlTaskContract, html: string) {
-  if (task.kind === "document") throw Error("Gunakan evaluator dokumen untuk H01.");
+  if (task.kind === "document" || task.kind==="analysis") throw Error("Gunakan evaluator H01.");
   const tags = new Set(tagsByKind[task.kind]);
   const duplicates: number[] = [];
   const parser = new TargetParser({sourceCodeLocationInfo:true, onParseError(error) {

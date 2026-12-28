@@ -88,9 +88,9 @@ test("H01: ignore tag-like text, template contents and SVG titles, but detect re
 });
 
 test("HTML: all active tasks have owned KC boundaries, 60:20:20 weights and complete/empty outcomes",()=>{
- assert.equal(entries.length,21);
+ assert.equal(entries.length,30);
  for(const kcId of HTML_KC_IDS){
-  assert.equal(entries.filter(([,contract])=>contract.kc_id===kcId).length,kcId==="H01"?9:3);
+  assert.equal(entries.filter(([,contract])=>contract.kc_id===kcId).length,kcId==="H01"?18:3);
   const definition=HTML_KC_DEFINITIONS[kcId];
   assert.ok(definition.ability.length>0&&definition.boundary.length>0);
   assert.ok(definition.successIndicators.length>0);
@@ -100,7 +100,7 @@ test("HTML: all active tasks have owned KC boundaries, 60:20:20 weights and comp
   assert.equal(new Set(indicatorIds).size,indicatorIds.length);
  }
  for(const [id,contract] of entries){
-  assert.match(id,contract.kc_id==="H01"?/^simpus-h01-[1-9]-v3$/:/^simpus-h0[2-5]-[1-3]-v2$/);
+  assert.match(id,contract.kc_id==="H01"?/^simpus-h01-(?:[1-9]|1[0-8])-v3$/:/^simpus-h0[2-5]-[1-3]-v2$/);
   assert.deepEqual(task(id).kcs,[{id:contract.kc_id,weight:1}]);
   const complete=grade(id,contract.solution);
   assert.equal(complete.kc_id,contract.kc_id);

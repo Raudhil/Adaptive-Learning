@@ -39,18 +39,18 @@ test("KC25 migration preserves legacy evidence, isolates instruments and refuses
    logs:(await db.query("SELECT * FROM mastery_log")).rows,
    pretests:(await db.query("SELECT * FROM pretest_results")).rows,
   };
-  const first=await transaction(installCurriculum);assert.equal(first.kcs,25);assert.equal(first.exercises,81);assert.deepEqual(first.pending,["C07","C08","C09"]);
+  const first=await transaction(installCurriculum);assert.equal(first.kcs,25);assert.equal(first.exercises,90);assert.deepEqual(first.pending,["C07","C08","C09"]);
   assert.deepEqual((await db.query("SELECT * FROM attempts")).rows,before.attempts);
   assert.deepEqual((await db.query("SELECT * FROM mastery_states")).rows,before.states);
   assert.deepEqual((await db.query("SELECT * FROM mastery_log")).rows,before.logs);
   assert.deepEqual((await db.query("SELECT * FROM pretest_results")).rows,before.pretests);
-  assert.equal((await getKCs()).length,5);assert.equal((await getExercises()).length,21);
+  assert.equal((await getKCs()).length,5);assert.equal((await getExercises()).length,30);
   assert.deepEqual((await getKCs()).map(k=>k.id),["H01","H02","H03","H04","H05"]);
   assert.equal((await getMaterials()).length,10);
   assert.ok((await getExercises()).every(e=>e.kcs.every(k=>k.id.startsWith("H"))));
   assert.equal((await db.query("SELECT count(*)::int AS n FROM materials m JOIN knowledge_components k ON k.id=m.kc_id WHERE k.curriculum_version=$1",[CURRICULUM_VERSION])).rows[0].n,50);
   await transaction(installCurriculum);
-  assert.equal((await db.query("SELECT count(*)::int AS n FROM exercises")).rows[0].n,82);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM exercises")).rows[0].n,91);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM model_params")).rows[0].n,2);
   // A multi-KC exercise must not bypass the scope by retaining only its HTML link.
   await db.query("INSERT INTO exercises(id,title,instructions,starter_code,difficulty,hints,curriculum_version) VALUES('mixed','Mixed fixture','HTML plus CSS','{}',.5,'[]',$1)",[CURRICULUM_VERSION]);
@@ -74,7 +74,7 @@ test("KC25 migration preserves legacy evidence, isolates instruments and refuses
   assert.equal(trainingSchema.safeParse([previousHtmlJsInstrument]).success,false);
   assert.deepEqual(await effectiveTraining([previousHtmlJsInstrument],db),[]);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM mastery_states WHERE user_id='student' AND kc_id LIKE 'C%'")).rows[0].n,0);
-  assert.ok((await db.query("SELECT inputs FROM recommendations WHERE user_id='student'")).rows.every(r=>r.inputs.kcSnapshot.length===5&&r.inputs.exerciseSnapshot.length===21));
+  assert.ok((await db.query("SELECT inputs FROM recommendations WHERE user_id='student'")).rows.every(r=>r.inputs.kcSnapshot.length===5&&r.inputs.exerciseSnapshot.length===30));
   // Rescoping never overwrites mastery or erases an earlier assessment, even for shared HTML IDs.
   await db.query("INSERT INTO users(id,email,name,role,password_hash) VALUES('returning','returning@fixture.local','Returning','student','test')");
   await db.query("INSERT INTO enrollments(user_id,class_id) VALUES('returning','c')");
@@ -103,7 +103,7 @@ test("Source parsing and graph contracts measure the submitted source rather tha
  assert.equal(seedKCs.filter(k=>k.module==="CSS").length,9);
  assert.equal(seedKCs.filter(k=>k.module==="JavaScript").length,11);
  assert.equal(seedKCs.reduce((n,k)=>n+k.importance_weight!,0),77);
- for(const kc of seedKCs){assert.equal(seedExercises.filter(e=>e.kcs[0].id===kc.id).length,kc.id==="H01"?9:3);if(kc.assessment_ready)assert.ok(seedExercises.filter(e=>e.kcs[0].id===kc.id).every(e=>e.tests.length>=3));}
+ for(const kc of seedKCs){assert.equal(seedExercises.filter(e=>e.kcs[0].id===kc.id).length,kc.id==="H01"?18:3);if(kc.assessment_ready)assert.ok(seedExercises.filter(e=>e.kcs[0].id===kc.id).every(e=>e.tests.length>=3));}
  const samples=[];
  for(const p of [.2,.5,.8]){const start=performance.now();const r=inferReadiness(seedKCs,Object.fromEntries(seedKCs.map(k=>[k.id,p])),defaultConfig);samples.push(performance.now()-start);assert.ok(Object.values(r.readiness).every(n=>n>=0&&n<=1));}
  console.log("BN25 exact inference local ms:",samples.map(n=>Math.round(n)));

@@ -3,6 +3,7 @@ import { parse as parseJS } from "@babel/parser";
 import type { Code,CodeAssessment,Exercise,IndicatorAssessment,RubricConfig } from "../types";
 import { defaultHtmlRubric,getHtmlComponents,getHtmlContract,type HtmlTaskContract } from "./html-rubrics";
 import { parseDocumentSource } from "./document-source";
+import { gradeAnalysis } from "./h01-analysis";
 import { gradeTargets } from "./grade-targets";
 import { readTargets } from "./target-source";
 
@@ -47,6 +48,7 @@ function changedTargets(task:HtmlTaskContract,features:Set<string>) {
 /** Pure static evaluation shared by all HTML KCs; never executes submitted code. */
 export function gradeHtml(exercise:Pick<Exercise,"id"|"instructions"|"kcs">,code:Code,rubric?:RubricConfig):CodeAssessment|null{
  const task=getHtmlContract(exercise);if(!task)return null;
+ if(task.kind==="analysis")return gradeAnalysis(task,code.css||code.js?"":code.html);
  const source=task.kind==="document"?parseDocumentSource(code.html):undefined;
  const config=rubric??defaultHtmlRubric(task.kc_id);
  const fragment=source?undefined:readTargets(task,code.html);
