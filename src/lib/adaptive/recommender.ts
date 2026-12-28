@@ -1,9 +1,10 @@
-import type { Exercise, KC, ModelConfig } from "../types";
+import type { Exercise, KC, Level, ModelConfig } from "../types";
 import { predictCorrect } from "./bkt";
 import { diagnose } from "./bayes-net";
 export type RecommendationInput = {
   nodes: KC[]; exercises: Exercise[]; mastery: Record<string,number>; readiness: Record<string,number>;
   posterior: Record<string,number>; config: ModelConfig; mode: "adaptive"|"control";
+  requestedKc?: string; initialLevel?: Level;
   recent: string[]; attempted: string[]; failures: Record<string,number>;
 };
 export function recommend(input: RecommendationInput) {
@@ -26,6 +27,15 @@ export function recommend(input: RecommendationInput) {
       remedial=!!target;
     }
   }
+  if(input.requestedKc && target?.id!==input.requestedKc){
+    const requested=nodes.find(n=>n.id===input.requestedKc);
+    if(!requested || !exercises.some(e=>e.kcs.some(k=>k.id===requested.id)))
+      return {kc_id:null,exercise_id:null,reason:"Latihan untuk konsep ini belum tersedia.",predicted:null,repeat:false};
+    if(mode==="control" || (readiness[requested.id]??0)<config.readinessThreshold)
+      return {kc_id:null,exercise_id:null,reason:mode==="control"?(target?`Ikuti urutan kelas dari ${target.id} terlebih dahulu.`:"Seluruh latihan kelas telah selesai."):`Prasyarat belum siap. Pelajari ${requested.prerequisites.map(p=>p.id).join(", ")} terlebih dahulu.`,predicted:null,repeat:false};
+    target=requested;
+    remedial=false;
+  }
   if (!target) return {kc_id:null, exercise_id:null, reason:mode==="control"?"Seluruh latihan pada urutan kelas telah dikerjakan.":"Tidak ada latihan baru yang sesuai. Periksa penguasaan dan materi bersama dosen.", predicted:null, repeat:false};
   const available=exercises.filter(e=>e.kcs.some(k=>k.id===target!.id));
   const fresh=available.filter(e=>!recent.includes(e.id)&&!attempted.includes(e.id));
@@ -37,7 +47,16 @@ export function recommend(input: RecommendationInput) {
     const bounded=Math.max(0.001,Math.min(0.999,p));
     return 1/(1+Math.exp(-(Math.log(bounded/(1-bounded))-2*(e.difficulty-0.5))));
   }
-  choices.sort((a,b)=>mode==="control"?a.id.localeCompare(b.id):Math.abs(prediction(a)-config.targetCorrect)-Math.abs(prediction(b)-config.targetCorrect)||a.id.localeCompare(b.id));
+  const initialLevel=mode==="adaptive" && !available.some(e=>attempted.includes(e.id)) ? input.initialLevel : undefined;
+  const distance=(e:Exercise)=>initialLevel
+    ? Math.abs(e.difficulty-({pemula:.3,menengah:.5,mahir:.7})[initialLevel])
+    : Math.abs(prediction(e)-config.targetCorrect);
+  choices.sort((a,b)=>(mode==="control"?0:distance(a)-distance(b))||a.id.localeCompare(b.id));
   const exercise=choices[0];
-  return {kc_id:target.id,exercise_id:exercise?.id??null,predicted:exercise?prediction(exercise):null,repeat:!!exercise&&attempted.includes(exercise.id),reason:mode==="control"?`Kelas kontrol mengikuti urutan tetap: ${target.name}.`:remedial?`Perkuat ${target.name} sebagai prasyarat sebelum melanjutkan.`:`${target.name} belum dikuasai dan prasyaratnya sudah siap. Latihan dipilih sesuai peluang keberhasilanmu.`};
+  if(initialLevel && exercise){
+    const difficulty=exercise.difficulty<.4?"mudah":exercise.difficulty<.6?"sedang":"sulit";
+    return {kc_id:target.id,exercise_id:exercise.id,predicted:prediction(exercise),repeat:false,
+      reason:`Profil awal KNN dari pretest kamu adalah ${initialLevel}. Latihan pertama ${target.id} dimulai dari tingkat ${difficulty}.`};
+  }
+  return {kc_id:target.id,exercise_id:exercise?.id??null,predicted:exercise?prediction(exercise):null,repeat:!!exercise&&attempted.includes(exercise.id),reason:mode==="control"?`Kelas kontrol mengikuti urutan tetap: ${target.name}.`:remedial?`Perkuat ${target.name} sebagai prasyarat sebelum melanjutkan.`:`Latihan ${target.name} dipilih sesuai penguasaan dan riwayat latihanmu.`};
 }

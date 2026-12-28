@@ -11,6 +11,12 @@ Paket ini berisi contoh buatan untuk menguji alur aplikasi. Seluruh identitas be
 
 Jalankan `npm run data:h01` di direktori proyek untuk membuat ulang data di `output/knn-h01-simulasi/`. Generator memakai seed tetap 20261224 tanpa membaca atau mengubah database aplikasi.
 
+## Pemakaian pada aplikasi
+
+Kelas adaptif simulasi memakai 300 profil pertama dari kelompok latih ketika konfigurasi model tidak berisi data latih. Aplikasi dan generator memakai [fungsi yang sama](../src/lib/adaptive/simulated-pretest.ts) dengan seed tetap. Berkas keluaran tidak perlu diimpor. Data validasi dan uji tidak dipakai untuk menentukan level awal.
+
+Jika admin telah mengatur referensi, aplikasi memakai baris yang memenuhi syarat tanpa menambahkan data bawaan. Sistem memerlukan sedikitnya `max(k, minTraining)` baris. Pretest disimpan meskipun referensi belum cukup. Mahasiswa dapat kembali setelah referensi tersedia tanpa mengisi ulang pretest.
+
 ## Data pretest
 
 Instrumen `simpus-html-mcq-v1` berisi lima pertanyaan HTML yang sudah ada. Pengembangan bank latihan hanya mencakup H01. Setiap profil memiliki empat fitur pretest dalam urutan berikut.

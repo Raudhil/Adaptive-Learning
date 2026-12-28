@@ -7,7 +7,7 @@ import { hash } from "bcryptjs";
 import { mkdir,writeFile } from "node:fs/promises";
 import { db,closeDB } from "../src/lib/db";
 import { verifyUI,verifyContentUI } from "./verify-ui";
-import { pretestQuestions,defaultConfig,seedSolutions } from "../src/lib/seed-data";
+import { pretestQuestions,defaultConfig,seedSolutions,seedExercises } from "../src/lib/seed-data";
 const origin="http://localhost:3107";
 const password=randomBytes(20).toString("hex");
 process.env.LOCAL_DB_PATH=path.join(process.cwd(),".tmp","smoke-"+Date.now(),"postgres");
@@ -19,6 +19,19 @@ process.env.RESEARCH_SECRET=randomBytes(32).toString("hex");
 const cookies:Record<string,string>={};
 const timings:{endpoint:string;ms:number}[]=[];
 let server:ReturnType<typeof spawn>|undefined;
+// Use the same student endpoints to complete any remaining prerequisites in the synthetic cohort.
+async function reachKC(role:string,kc:string){
+ for(let n=0;n<21;n++){
+  const requested=await call(role,"recommendation","POST",{kc_id:kc});
+  if(requested.exercise_id)return requested.exercise_id;
+  const next=await call(role,"recommendation");
+  const task=seedExercises.find(e=>e.id===next.exercise_id);
+  assert.ok(task && !next.repeat,JSON.stringify(next));
+  await call(role,`drafts?exercise_id=${task.id}`);
+  await call(role,"attempts","POST",{exercise_id:task.id,code:seedSolutions[task.id],tests_result:task.tests.map(t=>({id:t.id,passed:true})),selection:"recommended",recommendation_id:next.id});
+ }
+ throw Error("Cannot reach "+kc);
+}
 async function call(role:string,endpoint:string,method="GET",input?:unknown,expected=200){
  const started=performance.now();
  const response=await fetch(origin+"/api/"+endpoint,{method,headers:{"Content-Type":"application/json",Origin:origin,"X-CSRF-Protection":"1",Cookie:cookies[role]??""},body:input===undefined?undefined:JSON.stringify(input)});
@@ -82,7 +95,18 @@ async function main(){
  await call("student","model-params","GET",undefined,403);
  const course=await call("lecturer","classes","POST",{name:"Kelas Uji Adaptif",mode:"adaptive"},201);
  await call("student","classes/join","POST",{code:course.join_code});
- await call("student","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer])),times:[10],experience:3,prerequisite:null});
+ assert.deepEqual(await call("student","exercises"),[]);
+ await call("student","recommendation","POST",{kc_id:"H01"},409);
+ const initial=await call("student","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,(q.answer+1)%4])),times:[10],experience:1,prerequisite:null});
+ assert.equal(initial.method,"distance-weighted-knn");
+ assert.equal(initial.next.exercise_id,"simpus-h01-1-v3");
+ assert.equal((await call("student","recommendation","POST",{kc_id:"H05"})).exercise_id,null);
+ const blocked="simpus-h01-9-v3";
+ await call("student","drafts?exercise_id="+blocked,"GET",undefined,403);
+ await call("student","drafts","PUT",{exercise_id:blocked,code:seedSolutions[blocked]},403);
+ await call("student","hints","POST",{exercise_id:blocked},403);
+ await call("student","attempts","POST",{exercise_id:blocked,code:seedSolutions[blocked],tests_result:[{id:"fake",passed:true}],selection:"manual"},403);
+ assert.equal((await call("student","exercises")).length,1);
  await call("student","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer])),times:[10],experience:3,prerequisite:null},409);
  const mastery=await call("student","mastery");assert.equal(mastery.states.length,5);
  const ex=(await call("student","exercises"))[0];
@@ -92,6 +116,7 @@ async function main(){
  const attempt=await call("student","attempts","POST",{exercise_id:ex.id,code:seedSolutions[ex.id],tests_result:ex.tests.map((t:any)=>({id:t.id,passed:true})),selection:"manual"});assert.equal(attempt.is_first,true);
  const again=await call("student","attempts","POST",{exercise_id:ex.id,code:ex.starter_code,tests_result:ex.tests.map((t:any)=>({id:t.id,passed:false})),selection:"manual"});assert.equal(again.is_first,false);assert.deepEqual(again.mastery,[]);
  const analytics=await call("lecturer",`classes/${course.id}/analytics`);assert.equal(analytics.students.length,1);assert.equal(analytics.students[0].attempts,2);
+ assert.equal(await reachKC("student","H05"),"simpus-h05-1-v2");
  const h05=(await call("student","exercises")).find((e:any)=>e.id==="simpus-h05-1-v2");
  await call("student",`drafts?exercise_id=${h05.id}`);
  const minifiedH05={...seedSolutions[h05.id],html:seedSolutions[h05.id].html.replace(/\n\s*/g,"")};
@@ -119,7 +144,8 @@ async function main(){
  assert.ok((await call("student","materials")).some((m:any)=>m.id==="smoke-material"));
  await call("lecturer","materials","DELETE",{id:"smoke-material"});
  await call("lecturer","exercises","PUT",{id:"smoke-exercise",title:"Latihan uji",instructions:"Buat satu paragraf HTML.",starter_code:{html:"",css:"",js:""},difficulty:.5,hints:[],kcs:[{id:"SMOKE",weight:1}],tests:[{id:"smoke-test",description:"Paragraf tersedia",script:"!!document.querySelector('p')",timeout_ms:1000}]});
- assert.ok((await call("student","exercises")).some((e:any)=>e.id==="smoke-exercise"));
+ assert.ok((await call("lecturer","exercises")).some((e:any)=>e.id==="smoke-exercise"));
+ assert.ok(!(await call("student","exercises")).some((e:any)=>e.id==="smoke-exercise"));
  await call("lecturer","exercises","DELETE",{id:"smoke-exercise"});
  await call("lecturer","kc","DELETE",{id:"SMOKE"});
  await call("admin","model-params","PUT",{version:"smoke-v2",values:defaultConfig});
@@ -134,7 +160,7 @@ async function main(){
  await call("browserStudent","auth/register","POST",{email:"browser@smoke.test",name:"Browser Fixture",password,role:"student",consent:false},201);
  await call("browserStudent","classes/join","POST",{code:course.join_code});
  await verifyContentUI(origin,cookies.lecturer);
- await verifyUI(origin,cookies.browserStudent);
+ await verifyUI(origin,cookies.browserStudent,kc=>reachKC("browserStudent",kc));
  await call("browserStudent","drafts?exercise_id=simpus-c01-1-v1","GET",undefined,404);
  await call("browserStudent","hints","POST",{exercise_id:"simpus-j01-1-v1"},404);
  await call("browserStudent","attempts","POST",{exercise_id:"simpus-c07-1-v1",code:{html:"",css:"",js:""},tests_result:[{id:"forged",passed:true}],selection:"manual"},404);

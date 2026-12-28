@@ -6,7 +6,7 @@ import { seedExercises as curriculumExercises,seedSolutions as curriculumSolutio
 import { ACTIVE_MODULES,PRETEST_MODULES } from "../src/lib/curriculum";
 import { HTML_KC_IDS,getHtmlComponents } from "../src/lib/assessment/html-rubrics";
 /** Only call with synthetic users on the smoke-test database. */
-export async function verifyUI(origin:string,cookie:string){
+export async function verifyUI(origin:string,cookie:string,reachKC:(kc:string)=>Promise<string>){
  const browser=await chromium.launch({channel:"chrome",headless:true});
  try{
   const context=await browser.newContext(),split=cookie.indexOf("=");
@@ -16,7 +16,7 @@ export async function verifyUI(origin:string,cookie:string){
   await page.goto(origin+"/pretest");
   for(const module of PRETEST_MODULES){
    await page.getByRole("heading",{name:module,exact:true}).waitFor();
-   for(const q of pretestQuestions.filter(q=>q.module===module))await page.getByRole("group",{name:q.question,exact:true}).getByRole("radio").nth(q.answer).check();
+   for(const q of pretestQuestions.filter(q=>q.module===module))await page.getByRole("group",{name:q.question,exact:true}).getByRole("radio").nth((q.answer+1)%q.options.length).check();
    await page.getByRole("button",{name:"Lanjut",exact:false}).click();
   }
   await page.getByRole("button",{name:"Simpan asesmen",exact:false}).click();
@@ -34,9 +34,9 @@ export async function verifyUI(origin:string,cookie:string){
    assert.equal(await page.locator("h1").count(),1);
    assert.equal(await page.locator(".card.material").count(),0);
    assert.equal(await page.getByText(/Bobot kepentingan|Prasyarat:|Kesulitan/).count(),0);
-   assert.equal(await page.locator('a[href^="/exercise/"]').count(),kcId==="H01"?9:3);
+   assert.equal(await page.locator('a[href^="/exercise/"]').count(),0);
+   assert.equal(await page.getByRole("button",{name:"Kerjakan latihan",exact:true}).count(),1);
    if(kcId==="H01"){
-    for(const level of ["Mudah","Sedang","Sulit"])assert.equal(await page.locator('section[aria-label="'+level+'"] .exercise-link').count(),3);
     await page.screenshot({path:"output/validation/h01-bank.png",fullPage:true});
     await page.setViewportSize({width:390,height:844});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
@@ -52,14 +52,18 @@ export async function verifyUI(origin:string,cookie:string){
   await page.screenshot({path:"output/validation/h05-kc-overview-mobile.png",fullPage:true});
   await page.setViewportSize({width:1280,height:720});
   const editor=page.locator(".cm-content[contenteditable=true]");
-  const lastDocument=curriculumExercises.find(e=>e.id==="simpus-h01-9-v3")!;
-  await page.goto(origin+"/exercise/"+lastDocument.id);
-  await editor.waitFor();
-  assert.equal(await page.locator(".instruction .prose").textContent(),lastDocument.instructions);
-  await page.screenshot({path:"output/validation/h01-start.png",fullPage:true});
-  await editor.fill(curriculumSolutions[lastDocument.id].html);
-  await page.getByRole("button",{name:"Jalankan tes & kirim",exact:false}).click();
-  await page.getByRole("heading",{name:"Nilai evaluasi H01: 100 / 100",exact:true}).waitFor({timeout:15000});
+  await page.goto(origin+"/exercise/simpus-h01-9-v3");
+  await page.waitForURL("**/learn/H01");
+  async function start(kc:string,exerciseId:string){
+   if(kc!=="H01")assert.equal(await reachKC(kc),exerciseId);
+   await page.goto(origin+"/learn/"+kc);
+   await page.getByRole("button",{name:"Kerjakan latihan",exact:true}).click();
+   await page.waitForURL("**/exercise/"+exerciseId+"?rec=*",{timeout:10000});
+   await editor.waitFor();
+   const task=curriculumExercises.find(e=>e.id===exerciseId)!;
+   assert.equal(await page.locator(".instruction .prose").textContent(),task.instructions);
+   if(kc==="H01")await page.screenshot({path:"output/validation/h01-start.png",fullPage:true});
+  }
   async function verifyFeedback(kc:string,html:string,total:string,issue:string){
    await editor.fill(html);
    await page.getByRole("button",{name:"Jalankan tes & kirim",exact:false}).click();
@@ -73,7 +77,7 @@ export async function verifyUI(origin:string,cookie:string){
   }
   for(const kcId of HTML_KC_IDS.slice(0,4)){
    const ex=curriculumExercises.find(e=>e.kcs[0].id===kcId)!;
-   await page.goto(origin+"/exercise/"+ex.id);
+   await start(kcId,ex.id);
    await editor.waitFor();await editor.fill(curriculumSolutions[ex.id].html);
    await page.getByRole("button",{name:"Jalankan tes & kirim",exact:false}).click();
    await page.getByRole("heading",{name:"Seluruh tes lulus",exact:true}).waitFor({timeout:15000});
@@ -101,7 +105,7 @@ export async function verifyUI(origin:string,cookie:string){
    if(kcId==="H04")await verifyFeedback(kcId,html.replace("<td>2</td>","<td>20</td>"),"92,5","Baris 1, kolom Stok");
   }
   const h05=curriculumExercises.find(e=>e.id==="simpus-h05-1-v2")!;
-  await page.goto(origin+"/exercise/"+h05.id);
+  await start("H05",h05.id);
   assert.equal(await page.locator(".rubric-guide").count(),0,"rubric instructions belong in lecturer content management");
   await editor.waitFor();await editor.fill(curriculumSolutions[h05.id].html.replace(/\n\s*/g,""));
   await page.getByRole("button",{name:"Jalankan tes & kirim",exact:false}).click();
@@ -126,7 +130,7 @@ export async function verifyUI(origin:string,cookie:string){
   assert.deepEqual(errors,[]);
   await mkdir("output/validation",{recursive:true});
   await page.screenshot({path:"output/validation/kc25-history.png",fullPage:true});
-  await writeFile("output/validation/kc25-ui.json",JSON.stringify({browser:await browser.version(),activeModules:ACTIVE_MODULES,pretestModules:PRETEST_MODULES.length,questions:pretestQuestions.length,learnCatalog:5,kcOverview:"name, test explanation, exercises",rubricLocation:"lecturer content manager",mobileOverflow:false,sourceGrading:"passed",h05Assessment:{weights:[60,20,20],minified:90,formatted:100,repeatBkt:"unchanged"},inactiveRoutes:"404",history:"accessible",pageErrors:errors},null,2));
+  await writeFile("output/validation/kc25-ui.json",JSON.stringify({browser:await browser.version(),activeModules:ACTIVE_MODULES,pretestModules:PRETEST_MODULES.length,questions:pretestQuestions.length,learnCatalog:5,kcOverview:"name, test explanation, one guided start button",rubricLocation:"lecturer content manager",mobileOverflow:false,sourceGrading:"passed",h05Assessment:{weights:[60,20,20],minified:90,formatted:100,repeatBkt:"unchanged"},inactiveRoutes:"404",history:"accessible",pageErrors:errors},null,2));
   console.log("Chromium UI passed: HTML pretest, all five KC assessments and indicator details, H01 original-source grading, inactive routes rejected, history.");
  }finally{await browser.close();}
 }

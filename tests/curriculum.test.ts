@@ -59,7 +59,7 @@ test("KC25 migration preserves legacy evidence, isolates instruments and refuses
   assert.equal((await db.query("SELECT count(*)::int AS n FROM exercise_kc WHERE exercise_id='mixed'")).rows[0].n,2);
   assert.equal(await hasPretest("student"),false,"old pretest is not a current assessment");
   const answers=Object.fromEntries(pretestQuestions.map(q=>[q.id,(q.answer+1)%4]));
-  const result=await submitPretest("student",answers,[10],1,null);assert.equal(result.method,"score-fallback");
+  const result=await submitPretest("student",answers,[10],1,null);assert.equal(result.method,"distance-weighted-knn");
   assert.equal((await db.query("SELECT count(*)::int AS n FROM pretest_results WHERE user_id='student'")).rows[0].n,2);
   assert.equal((await db.query("SELECT p_learned FROM mastery_states WHERE kc_id='H1'")).rows[0].p_learned,.97);
   assert.equal((await db.query("SELECT p_learned FROM mastery_states WHERE kc_id='H01'")).rows[0].p_learned,.2);

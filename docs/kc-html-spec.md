@@ -1,0 +1,293 @@
+# Spesifikasi KC HTML, penilaian, BKT, dan KNN
+
+**Versi kerja 1.0 · 28 Desember 2026 · Live Code Pemrograman Web Adaptif**
+
+Dokumen ini menjadi acuan pengembangan latihan HTML SIMPUS-Mini. **Diagram pembimbing menentukan peran algoritma selama latihan.** *Bayesian Knowledge Tracing* (BKT) melacak penguasaan tiap konsep. *K-Nearest Neighbors* (KNN) mencari mahasiswa dengan riwayat serupa. Sistem menggabungkan keduanya untuk memilih bantuan atau latihan berikutnya.
+
+| Status | Cara menggunakan dokumen ini |
+|---|---|
+| **Acuan** | Peran algoritma mengikuti diagram pembimbing. Cakupan HTML dan bobot awal mengikuti rencana proyek terbaru. |
+| **Saat ini** | Perilaku yang dapat diperiksa pada kode dan data bawaan repositori. Konfigurasi yang tersimpan di basis data dapat berbeda. |
+| **Usulan v1** | Aturan operasional untuk bagian yang belum dirinci pada diagram. Uji dengan data pilot dan catat versinya sebelum dipakai dalam eksperimen. |
+
+## 1. Siklus adaptif dan cakupan
+
+| Tahap pada diagram | Proses | Keluaran |
+|---|---|---|
+| 1. Memantau | Catat mahasiswa, KC, versi soal, hasil tes, waktu, petunjuk dan riwayat pengiriman. Bedakan kegagalan jawaban dari kegagalan sistem. | Riwayat percobaan dan status validitas |
+| 2. Menganalisis | BKT memperbarui penguasaan KC dari observasi yang sah. KNN membandingkan profil penguasaan terkini, riwayat kesalahan dan waktu dengan mahasiswa lain. | Probabilitas per KC dan bukti hasil belajar tetangga |
+| 3. Menyesuaikan | Gabungkan penguasaan individu dengan tindakan yang berhasil pada tetangga. Periksa prasyarat, ketersediaan soal dan mode kelas. | Soal, petunjuk, materi remedial atau akhir latihan beserta alasan |
+| 4. Belajar | Simpan hasil tindakan berikutnya dan perbarui profil. Kalibrasi parameter BKT dengan EM, pembangunan ulang referensi KNN dan pengelompokan ulang bila digunakan berlangsung terpisah secara offline. | Profil terbaru dan calon versi model yang dapat dievaluasi |
+
+Pembaruan penguasaan mahasiswa berlangsung saat latihan. Parameter model yang dipakai untuk satu keputusan tetap dapat ditelusuri. KNN tidak menulis ulang probabilitas BKT. **Bayesian Network (BN) ditunda untuk MVP.** Relasi prasyarat HTML tetap dipakai sebagai aturan kurikulum. Kelas kontrol mengikuti urutan tetap, meskipun hasilnya dicatat untuk analisis.
+
+**Saat ini.** [Layanan belajar](../src/lib/learning.ts) masih memakai KNN untuk penempatan awal, BKT dan [inferensi BN](../src/lib/adaptive/bayes-net.ts) untuk kesiapan. [Pemilih latihan](../src/lib/adaptive/recommender.ts) belum mencari tetangga selama latihan. [Simulasi H01](knn-h01-simulasi.md) adalah contoh terpisah. Bagian 5–6 mendefinisikan tujuan implementasi baru.
+
+## 2. Peta dan batas lima KC
+
+Satu *Knowledge Component* (KC) mewakili satu kemampuan yang dapat diamati. Setiap latihan bawaan memiliki **satu KC utama dengan bobot 1**. Elemen pendukung boleh muncul lintas KC. Hanya KC utama yang menerima nilai dan observasi penguasaan dari latihan itu.
+
+| ID dan nama | Prasyarat HTML | Indikator kebenaran sesuai instruksi soal | Batas penilaian |
+|---|---|---|---|
+| **H01 · Struktur dokumen HTML** | Tidak ada | C1 doctype, pasangan dan urutan `html/head/body`. C2 `lang="id"`, UTF-8, viewport dan deskripsi bila diminta. C3 judul tab di `head`. C4 teks yang diminta di `body`. | Bentuk widget, hierarki isi, tautan, tabel dan kontrol form bebas selama kontrak isi terpenuhi. |
+| **H02 · HTML semantik dan aksesibilitas** | H01 | C1 elemen sesuai fungsi. C2 hierarki heading atau hubungan label–kontrol. C3 nama navigasi, bantuan dan konteks aksi yang dapat dipahami. | Jangan menilai tujuan tautan, tipe dan batas input atau pasangan data tabel. |
+| **H03 · Teks tautan dan jalur relatif** | H01 | C1 teks setiap tautan. C2 `href` relatif dan portabel. C3 tujuan yang benar setelah jalur diuraikan dari lokasi dokumen. | Heading dan pembungkus navigasi disediakan. Penilaian berfokus pada tautan yang diminta. |
+| **H04 · Tabel HTML** | H02 | C1 struktur eksplisit `table/thead/tbody/tr`. C2 nama dan urutan header. C3 isi sel sesuai baris dan kolom. C4 `caption` dan `scope="col"`. | Semantik khusus tabel dinilai di H04. Landmark halaman dan kerangka dokumen berada di luar tugas. |
+| **H05 · Form HTML dan batas isian** | H02 | C1 form, `method`, `action` dan tombol kirim bila diminta. C2 kontrol aktif, pemilik form, `name` dan tipe. C3 `required`. C4 `min/max/step`, `maxlength` dan pilihan `select` sesuai kontrak. | Label tersedia sebagai pendukung. Abaikan kesalahan hubungan label–kontrol saat menilai H05. Tidak ada eksekusi PHP. |
+
+**Pemetaan arsip.** H1 → H01, H2 → H03 dan sebagian H02, H3 → H05, H4 → H02. H04 tidak memiliki padanan langsung. Pertahankan ID dan bukti lama. Pemetaan konsep tidak membenarkan menggandakan observasi historis atau mengubah H3 menjadi H03. Lihat [versi kurikulum](../src/lib/curriculum.ts).
+
+### Batas H02 dan H05 pada potongan yang sama
+
+```html
+<label for="stok">Stok</label>
+<input id="stok" name="stok" type="number" min="0" step="1" required>
+```
+
+- Pada H02, periksa teks label dan hubungan melalui `for` dengan `id` unik atau kontrol yang dibungkus label. Jika diminta, periksa `aria-describedby` dan elemen bantuannya. Nilai `min` tidak memengaruhi hasil.
+- Pada H05, periksa nama, tipe, keaktifan, kewajiban isi, batas angka dan pengiriman. Jika hanya `for` berubah menjadi `jumlah`, skor serta observasi H05 tetap sama. Tidak ada pembaruan H02.
+
+### Bank latihan dan kontrak aktif
+
+| KC | Latihan bawaan | Versi soal dan indikator |
+|---|---|---|
+| H01 | 9 soal. Kerangka, bahasa dan judul pada 1–3. Jadwal, deskripsi dan viewport pada 4–6. Integrasi dan penulisan mandiri pada 7–9. | `simpus-h01-{1..9}-v3`, `h01-criteria-v4` |
+| H02 | Landmark beranda, form anggota berlabel, hierarki katalog | `simpus-h02-{1..3}-v2`, `h02-criteria-v3` |
+| H03 | Menu beranda, menu halaman buku, tautan kembali dari form anggota | `simpus-h03-{1..3}-v2`, `h03-criteria-v3` |
+| H04 | Katalog buku, daftar anggota, riwayat peminjaman | `simpus-h04-{1..3}-v2`, `h04-criteria-v3` |
+| H05 | Stok buku, identitas anggota, tahun dan kategori | `simpus-h05-{1..3}-v2`, `h05-criteria-v3` |
+
+Saat ini terdapat 10 materi dan 21 latihan aktif. Kesulitan awal 0,3 / 0,5 / 0,7 mewakili mudah / sedang / sulit. H01 memiliki tiga soal per tingkat, H02–H05 masing-masing satu per tingkat. Jumlah ini belum memenuhi arahan 6–8 variasi per KC untuk H02–H05. Nilai kesulitan perlu dikalibrasi.
+
+Kontrak mengikat ID soal, instruksi persis, KC tunggal, kode awal, target, tes, petunjuk dan solusi acuan. Tolak kontrak yang tidak cocok sebelum penilaian. H01 memeriksa sumber asli, termasuk tag yang diabaikan parser. H02–H05 memadukan tes DOM terisolasi dengan pemeriksaan sumber di server. Semua tugas HTML meminta penyelesaian tanpa JavaScript. Uji persyaratan fungsional dan terima variasi yang setara sejauh diizinkan kontrak.
+
+Rujukan kode tersedia di [definisi rubrik dan kontrak](../src/lib/assessment/html-rubrics.ts), [bank H01](../src/lib/assessment/h01-tasks.ts), [pembentukan latihan](../src/lib/assessment/html-exercises.ts) dan [panduan penilaian saat ini](html-kc-assessment.md).
+
+## 3. Rubrik tiga komponen
+
+### Bobot awal untuk seluruh KC
+
+| Komponen | Bobot | Bukti dan alasan pembobotan |
+|---|---:|---|
+| Kebenaran (C) | **60%** | C1–C3 atau C1–C4 pada bagian 2. Porsi terbesar diberikan pada keberhasilan menerapkan konsep yang diminta. |
+| Efisiensi (E) | **20%** | E1 dan E2 mengukur pengulangan serta struktur yang tidak diperlukan. Durasi mengetik dan waktu eksekusi tidak dinilai di sini. |
+| Kualitas kode (Q) | **20%** | Q1 dan Q2 mengukur konsistensi penulisan dan keterbacaan. Bobot yang sama dengan E memberi ruang bagi kedua aspek pendukung tanpa mendominasi tujuan utama. |
+
+Pembagian 60/20/20 adalah keputusan desain awal proyek. Validitas pedagogisnya masih perlu ditelaah ahli. Dosen atau admin dapat menyimpan tiga bobot per KC, masing-masing 0–100 dengan total tepat 100. Simpan versi bobot dan versi indikator secara terpisah. Perubahan hanya berlaku untuk pengiriman berikutnya. Bekukan versi yang dipakai dalam perbandingan eksperimen.
+
+| Indikator | Bukti yang diperiksa |
+|---|---|
+| E1 | H01 satu pasangan per `html/head/body/title`. H02 jumlah landmark, heading atau label. H03 tautan dengan nama dan tujuan unik. H04 jumlah tabel, header, baris dan sel. H05 satu form, satu kontrol per nama dan opsi unik. |
+| E2 | H01 metadata secukupnya di `head`, tanpa duplikasi atau penutup `meta`. Evaluator saat ini memberi 0 jika deklarasi charset tidak tersedia. H02–H05 menghindari `div/span` kosong atau pembungkus tunggal tanpa fungsi di area tugas. |
+| Q1 | Atribut sasaran tidak ganda dan nilainya ditulis dengan tanda kutip. Atribut boolean seperti `required` boleh hadir tanpa nilai. |
+| Q2 | Tag pembuka sasaran ditulis pada baris terpisah. Indentasi konsisten mengikuti kedalaman. Pemeriksaan memerlukan struktur yang cukup untuk dibandingkan. |
+
+### Skala dan perhitungan
+
+| Skor per indikator | Kriteria | Contoh C3 pada H05 soal 1 |
+|---:|---|---|
+| 1 | Semua pemeriksaan terpenuhi | `judul` dan `stok` memiliki `required` |
+| 0,5 | Sebagian pemeriksaan terpenuhi | Hanya `stok` memiliki `required` |
+| 0 | Tidak ada pemeriksaan terpenuhi | Kedua kontrol tanpa `required` |
+
+Indikator yang hanya memiliki satu pemeriksaan memberi 0 atau 1. Kode kosong, komentar saja, kode awal yang tidak dikerjakan atau perubahan pada bagian pendukung saja mendapat **0 pada semua indikator**. Kegagalan teknis mengikuti bagian 4.
+
+```text
+C = rata-rata indikator C pada KC utama
+E = (E1 + E2) / 2
+Q = (Q1 + Q2) / 2
+nilai = bulatkan(wC × C + wE × E + wQ × Q, 2 desimal)
+```
+
+Bobot dinyatakan dalam poin dari 100. Jumlahkan kontribusi sebelum pembulatan. Pada bobot awal, tiap indikator C bernilai maksimum 20 poin di H02/H03 dan 15 poin di H01/H04/H05. Setiap indikator E atau Q bernilai maksimum 10 poin.
+
+### Contoh jawaban H05 soal 1
+
+```html
+<form id="buku" method="post" action="proses_tambah.php">
+  <label for="judul">Judul</label>
+  <input id="judul" name="judul" required>
+  <label for="stok">Stok</label>
+  <input id="stok" name="stok" type="number" min="0" step="1" required>
+  <button type="submit">Simpan</button>
+</form>
+```
+
+| Perubahan terhadap jawaban di atas | C1, C2, C3, C4 | Poin C + E + Q | Nilai |
+|---|---|---|---:|
+| Tidak ada | 1 · 1 · 1 · 1 | 60 + 20 + 20 | **100** |
+| Hapus `required` dari judul | 1 · 1 · 0,5 · 1 | 52,5 + 20 + 20 | **92,5** |
+| Hapus kedua `required` | 1 · 1 · 0 · 1 | 45 + 20 + 20 | **85** |
+| Kirim kode awal tanpa pengerjaan | 0 · 0 · 0 · 0 | 0 + 0 + 0 | **0** |
+
+Contoh lain dari [evaluator statis](../src/lib/assessment/grade-html.ts) memakai solusi lengkap soal pertama tiap KC dan satu perubahan.
+
+| Perubahan tunggal | Dampak | Nilai |
+|---|---|---:|
+| H01 judul tab diganti menjadi `Judul lain` | C3 = 0 | 85 |
+| H01 deklarasi charset identik diulang pada baris baru dengan indentasi benar | E2 = 0,5 | 95 |
+| H01 memakai `lang=id` tanpa tanda kutip | Q1 = 0,5 | 95 |
+| H02 teks `h2` berubah dari Statistik menjadi Status | C2 = 0,5 | 90 |
+| H03 tautan Anggota menuju `anggota/lain.html` | C3 = 0,5 | 90 |
+| H04 stok HTML Dasar berubah dari 2 menjadi 20 | C3 = 0,5 | 92,5 |
+| H05 hanya nilai `for` pada label stok keliru | Tidak ada perubahan | 100 |
+
+### Pencegahan penalti ganda
+
+**Usulan v1.** Tetapkan satu indikator utama untuk satu penyebab kesalahan. Ketidaksesuaian fungsi masuk C, pengulangan murni masuk E dan penulisan masuk Q. Jika duplikasi juga membatalkan struktur yang diwajibkan, prioritaskan C. Catat temuan turunan sebagai umpan balik tanpa pemotongan tambahan. Dua kesalahan independen tetap dapat mengurangi dua indikator. Jangan menambahkan penalti per tes yang gagal di luar rumus.
+
+Contoh uji regresi H02 soal 2 menggunakan solusi lengkap dengan satu perubahan dari `for="nama"` menjadi `for="lainn"`. Evaluator saat ini menurunkan C2, E1, E2, Q1 dan Q2 menjadi 0,5 sehingga hasilnya **70**. Target v1 hanya menurunkan C2 menjadi 0,5 sehingga hasilnya **90**. Hubungan yang salah tidak mengubah jumlah label atau indentasi. Terapkan perubahan ini dengan versi indikator baru dan pertahankan skor historis.
+
+## 4. Observasi dan pembaruan BKT
+
+**Unit observasi adalah percobaan valid pertama setiap mahasiswa pada setiap ID latihan.** Soal lain dalam KC yang sama memberi kesempatan observasi baru. Muat ulang, hasil pengiriman ulang dan perubahan versi bobot tidak membuka kesempatan baru. Versi soal yang benar-benar baru memiliki ID tersendiri.
+
+```text
+passed = seluruh tes wajib lulus DAN seluruh indikator C bernilai 1
+observed_correct = passed DAN solusi penuh belum dibuka
+```
+
+Terapkan rumus observasi hanya setelah validitas dan status percobaan pertama dipastikan. Petunjuk 1–2 memberi arahan. Petunjuk ke-3 pada bank saat ini membuka solusi lengkap. Gunakan riwayat petunjuk yang tersimpan di server, termasuk setelah halaman dimuat ulang.
+
+| Kejadian | Observasi | Dampak pada penguasaan |
+|---|---|---|
+| Pertama, lulus, tanpa petunjuk atau hanya petunjuk 1–2 | 1 | Perbarui KC utama satu kali |
+| Pertama, ada tes gagal karena jawaban atau C kurang dari 1 | 0 | Perbarui KC utama satu kali |
+| Pertama, solusi penuh telah dibuka, termasuk jika lulus | 0 | Perbarui KC utama satu kali |
+| Pengiriman valid berikutnya untuk soal yang sama | Tidak ada | Simpan nilai dan umpan balik, pertahankan penguasaan |
+| Pratinjau, simpan draf atau buka petunjuk tanpa mengirim | Tidak ada | Belum ada observasi |
+| Tes tidak lengkap, evaluator rusak atau gangguan infrastruktur terkonfirmasi | Tidak valid | Abaikan untuk BKT dan KNN, izinkan percobaan valid pertama |
+
+**Nilai, kelulusan teknis dan penguasaan adalah tiga keluaran berbeda.** Nilai 95 karena format kurang tepat dapat menghasilkan observasi 1 jika semua tes dan C sempurna. Nilai 100 setelah membuka solusi penuh menghasilkan 0. Waktu respons, E, Q dan nilai akhir tidak masuk rumus BKT. Waktu tetap dicatat untuk KNN dan evaluasi efisiensi belajar.
+
+**Usulan v1 untuk gangguan.** Pisahkan kegagalan sistem dari jawaban salah yang dapat dibuktikan. Jika penyebab timeout belum jelas, tandai untuk pemeriksaan dan jangan habiskan kesempatan pertama. Simpan insiden teknis terpisah dari percobaan valid. Jika server sudah menyimpan pengiriman tetapi respons terputus, kembalikan hasil tersimpan saat permintaan yang sama diulang. Jangan memberikan transisi belajar kedua.
+
+Saat ini [workspace](../src/components/workspace.tsx) dan [runner](../src/lib/sandbox/runner.ts) dapat mengirim kegagalan teknis sebagai tes gagal. Layanan belajar mencari semua pengiriman sebelumnya untuk menentukan percobaan pertama. Menyimpan gangguan sebagai baris `attempts` dengan `is_first=false` saja masih dapat menghabiskan kesempatan tersebut.
+
+### Rumus untuk satu KC berbobot 1
+
+Gunakan `p = P(L)` sebelum observasi, `S = P(S)` peluang salah saat menguasai, `G = P(G)` peluang menebak benar dan `T = P(T)` peluang belajar. Ambil parameter per KC dari versi aktif, dengan parameter umum sebagai cadangan.
+
+```text
+predicted_correct = p × (1 − S) + (1 − p) × G
+
+jika y = 1, posterior = p × (1 − S) / predicted_correct
+jika y = 0, posterior = p × S / [p × S + (1 − p) × (1 − G)]
+
+p_after = posterior + (1 − posterior) × T
+mastered = p_after ≥ 0,95
+```
+
+Simpan prediksi **sebelum** melihat hasil. Terapkan transisi belajar sesudah observasi 0 maupun 1. Tanpa observasi, pertahankan `p` dan lewati transisi. Gunakan presisi penuh untuk keputusan. Pembulatan hanya untuk tampilan.
+
+Contoh dengan `p = 0,20`, `T = 0,15`, `S = 0,10`, `G = 0,20` menghasilkan prediksi 0,34. Jika benar, penguasaan menjadi 0,60. Jika salah dari keadaan awal yang sama, penguasaan menjadi sekitar 0,17576. Angka tersebut adalah contoh dari [fungsi BKT](../src/lib/adaptive/bkt.ts) dan parameter bawaan, belum merupakan hasil kalibrasi pilot.
+
+## 5. KNN untuk personalisasi latihan
+
+### 5.1 Dua penggunaan KNN yang harus dibedakan
+
+| Aspek | Penempatan pretest yang ada | Rekomendasi latihan sesuai diagram |
+|---|---|---|
+| Tujuan | Klasifikasi pemula, menengah, mahir | Mencari pola hasil belajar mahasiswa serupa |
+| Saat dijalankan | Setelah pretest atau saat referensi penempatan tersedia | Setelah observasi valid baru, sebelum memilih tindakan berikutnya |
+| Masukan | Skor HTML, waktu pretest, pengalaman, nilai prasyarat | Penguasaan H01–H05, waktu relatif, tingkat kesalahan |
+| Keluaran | Level awal, inisialisasi penguasaan dan kesulitan pertama | Tetangga beserta bukti keberhasilan untuk pemilihan latihan atau bantuan |
+
+**Saat ini.** Instrumen `simpus-html-mcq-v1` berisi lima pertanyaan pilihan ganda. [KNN pretest](../src/lib/adaptive/knn.ts) menormalisasi skor 0–1, waktu 0–1.800 detik, pengalaman 1–5 dan nilai prasyarat 0–100 dengan min–maks. Nilai prasyarat yang kosong diisi 50 dengan penanda data hilang. Klasifikasi memakai jarak Euclidean dan suara berbobot kebalikan jarak.
+
+Konfigurasi bawaan repositori memakai `k=3`, `minTraining=15` dan `P(L₀)` sebesar 0,20 untuk pemula, 0,50 untuk menengah dan 0,80 untuk mahir. Nilai `k=9` dalam bimbingan merujuk pada eksperimen klasifikasi awal. Kedua nilai k tersebut tidak menetapkan jumlah tetangga untuk latihan. Jika referensi kurang dari `max(k, minTraining)`, aplikasi menyimpan klasifikasi sementara berbasis skor dan menahan rekomendasi adaptif sampai referensi cukup. Data sintetis bawaan hanya diperuntukkan bagi kelas simulasi.
+
+**Usulan v1 untuk inisialisasi.** Pertahankan penempatan awal sebagai proses terpisah. Untuk KC dengan observasi, gunakan penguasaan yang sudah tersimpan. Untuk KC tanpa observasi, gunakan nilai awal sesuai level jika tersedia, kemudian parameter awal per KC atau parameter umum sebagai cadangan. Kekurangan tetangga latihan tidak menghalangi pembaruan BKT. Jangan mengganti riwayat penguasaan ketika hasil penempatan diperbarui.
+
+### 5.2 Vektor fitur latihan
+
+Diagram menentukan kelompok fitur. **Usulan v1** berikut menetapkan cara pengukuran sehingga hasil dapat direproduksi. Hitung profil tepat sesudah observasi sah ke-`t`, termasuk hasil yang baru diketahui.
+
+```text
+X(t) = [P_H01, P_H02, P_H03, P_H04, P_H05, avg_time_rel, error_rate]
+```
+
+| Fitur | Definisi operasional | Rentang |
+|---|---|---|
+| `P_H01` … `P_H05` | Probabilitas terkini lima KC dalam urutan tetap. KC yang belum diuji memakai prior yang tercatat. | 0–1 |
+| `avg_time_rel` | Rata-rata waktu relatif dari percobaan valid pertama pada KC yang sedang dianalisis hingga langkah t. | 0–1 |
+| `error_rate` | Jumlah observasi BKT bernilai 0 dibagi jumlah seluruh observasi sah pada KC itu hingga t. Solusi penuh masuk pembilang. | 0–1 |
+
+Gunakan riwayat sejak awal sesi latihan yang sama, termasuk soal terbaru. Keluarkan pretest, posttest, draf, pengiriman ulang dan insiden teknis. Penguasaan lima KC tetap membawa keadaan awal yang sah. Hitung profil referensi dengan aturan dan versi yang sama.
+
+**Waktu relatif.** Ubah `duration_ms` menjadi detik. Untuk setiap soal versi `j`, hitung median durasi positif `m_j` hanya dari data latih yang layak sebelum batas waktu referensi. Bekukan median bersama versi fitur. Untuk durasi positif `d_j`, gunakan `r_j = d_j / (d_j + m_j)`. Rata-ratakan nilai `r_j` yang tersedia. Durasi sama dengan median memberi 0,5 dan dua kali median memberi 0,667. Abaikan durasi hilang atau median yang tidak tersedia pada perhitungan waktu saja. Jika tidak ada waktu terukur atau observasi sah, gunakan rekomendasi BKT tanpa KNN.
+
+Contoh tiga observasi pada H05 dengan hasil `[1, 0, 1]`, durasi `[60, 120, 90]` detik dan median masing-masing `[60, 60, 90]` memberi `error_rate = 1/3` dan `avg_time_rel = (0,5 + 2/3 + 0,5) / 3 ≈ 0,556`. Jangan mengisi durasi yang hilang dengan nol.
+
+ID, nama, email, kode mentah, kelompok eksperimen, nilai posttest dan kolom `next_*` tidak masuk perhitungan jarak. [Generator H01](../scripts/h01-simulation.ts) memakai 13 fitur termasuk rubrik, petunjuk dan durasi yang dibagi 1.200 detik. Pisahkan format simulasi itu dari vektor tujuh fitur lintas KC.
+
+### 5.3 Referensi, jarak dan pemilihan k
+
+**Usulan v1.** Terapkan urutan berikut saat mencari tetangga.
+
+1. Pisahkan data latih, validasi dan uji berdasarkan mahasiswa. Gunakan referensi pelatihan yang diizinkan, dengan persetujuan aktif untuk data penelitian. Keluarkan mahasiswa yang sedang dinilai. Pisahkan data nyata dari simulasi.
+2. Gunakan satu profil per mahasiswa lain tepat setelah soal dan versi yang sama pada KC yang sama. Cocokkan versi kurikulum, fitur dan model yang kompatibel. Gunakan hanya informasi yang tersedia pada langkah itu.
+3. Ambil riwayat yang tindakan berikutnya dan hasil validnya sudah tercatat sebelum batas waktu referensi. Gunakan nilai hasil tersebut hanya setelah memilih tetangga. Jangan memakai hasil yang belum diketahui saat keputusan dibuat atau memperbarui referensi eksperimen dari data uji.
+4. Hitung jarak Euclidean pada tujuh fitur berskala 0–1 dengan bobot fitur sama. Urutkan menurut jarak terkecil, lalu ID pseudonim stabil jika seri. Ambil k mahasiswa unik terdekat.
+5. Mulai uji dengan `k=5` sesuai contoh pada bahan pendamping hlm. 7. Bandingkan `k ∈ {3, 5, 7, 9}` pada validasi per mahasiswa. Abaikan kandidat yang tidak memiliki cukup referensi. Laporkan cakupan rekomendasi dan hasil validasi. Bekukan pilihan sebelum pengujian akhir.
+
+```text
+d(x,z) = √(Σⱼ (xⱼ − zⱼ)²)       untuk dua profil dengan tujuh fitur
+wᵢ = 1 / dᵢ                     jika seluruh jarak terpilih positif
+wᵢ = 1 bila dᵢ = 0, 0 selainnya  jika terdapat kecocokan persis
+hasil(a) = Σᵢ (wᵢ × yᵢ) / Σᵢ wᵢ  untuk tetangga yang menerima tindakan a
+```
+
+`yᵢ` adalah observasi pertama pada soal berikutnya yang terkait dengan tindakan tersebut. Jika total bobot tindakan nol, abaikan tindakan itu. Untuk bantuan atau materi, gunakan hasil soal baru setelah bantuan pada KC yang sama dan kaitkan dengan ID tindakan. Jangan menyimpulkan efektivitas bantuan tanpa kaitan itu. Simpan jumlah mahasiswa pendukung bersama hasil berbobot. Kesamaan profil hanya memberi bukti pola historis.
+
+## 6. Penggabungan keputusan BKT dan KNN
+
+**Usulan v1.** BKT menentukan kebutuhan dan rentang tantangan. KNN mengurutkan tindakan yang sesuai dengan kebutuhan itu. Probabilitas penguasaan dan hasil tetangga tidak dijumlahkan menjadi skor penguasaan baru. Batas 0,50 dan 0,80 serta aturan dukungan di bawah ini merupakan nilai awal pengujian. Ambang penguasaan 0,95 mengikuti proyek.
+
+| Keadaan KC | Bukti tetangga | Tindakan |
+|---|---|---|
+| Rendah, `p < 0,50` | Banyak tetangga gagal pada langkah yang sama | Dahulukan soal lebih mudah, petunjuk bertahap atau penjelasan. Pilih bantuan yang diikuti keberhasilan bila ada bukti. |
+| Sedang, `0,50 ≤ p < 0,80` | Ada pola keberhasilan setelah remedial tertentu | Tawarkan materi itu dan soal sejenis yang belum dikerjakan. Jika tidak tersedia, pilih latihan setingkat. |
+| Tinggi, `0,80 ≤ p < 0,95` | Tetangga berhasil pada soal lebih menantang | Pilih soal baru yang lebih sulit dalam KC yang sama. Jangan melewati prasyarat. |
+| Dikuasai, `p ≥ 0,95` | Tidak memerlukan suara tetangga | Pindah ke KC berikutnya yang siap atau akhiri latihan jika semua KC dikuasai. |
+
+1. Pada mode adaptif, gunakan KC yang sedang dipelajari selama belum dikuasai dan masih ada kesempatan. Untuk KC baru, ambil KC belum dikuasai yang seluruh prasyarat HTML-nya mencapai 0,95. Gunakan urutan katalog jika ada beberapa pilihan. Untuk mode kontrol, ikuti urutan tetap.
+2. Batasi pilihan pada tindakan yang tersedia, sesuai KC dan kesulitan, dengan kontrak penilaian aktif. Prioritaskan soal yang belum pernah dinilai. Jangan otomatis membuka solusi lengkap.
+3. Sebagai batas awal, gunakan mayoritas berbobot di atas 0,50 untuk mengenali kegagalan bersama pada soal sekarang. Untuk menyarankan tindakan berdasarkan keberhasilan, minta sedikitnya dua tetangga berbobot positif pada tindakan yang sama dan `hasil(a) > 0,50`. Pilih hasil tertinggi, lalu dukungan terbanyak, lalu ID tindakan terkecil.
+4. Jika profil belum lengkap, jumlah tetangga kurang dari k atau bukti tindakan tidak cukup, gunakan BKT dan riwayat sendiri. Pada soal pertama, gunakan level awal jika tersedia. Selanjutnya pilih soal baru pada rentang yang sesuai dengan prediksi benar terdekat ke target konfigurasi, lalu ID soal. Catat alasan tanpa mengklaim adanya dukungan tetangga.
+5. Jika tidak ada soal baru yang sesuai, tawarkan materi atau soal baru dengan tingkat terdekat. Jika bank atau batas sesi habis, catat status belum mencapai penguasaan dan lanjutkan ke KC lain yang memenuhi syarat atau akhiri sesi. Jangan memaksa penguasaan menjadi 0,95 atau mengulang soal lama untuk menaikkan BKT.
+
+**Contoh keputusan.** Setelah soal H01 tingkat sedang, penguasaan H01 sebesar 0,42. Empat dari lima tetangga berjarak sama gagal pada soal tersebut. Tiga menerima latihan mudah A dengan hasil 1, 1, 0. Dua menerima latihan mudah B dengan hasil 1, 0. Jika keduanya tersedia, pilih A dengan bukti 2/3. Penguasaan H01 tetap 0,42 sampai ada observasi valid baru.
+
+## 7. Pencatatan dan kriteria penerimaan
+
+| Data | Yang harus dapat ditelusuri |
+|---|---|
+| Percobaan | ID internal, waktu, KC dan soal berversi, hasil tes, validitas, alasan kegagalan, petunjuk, percobaan pertama, nilai komponen dan versi rubrik |
+| BKT | ID percobaan, KC utama, `p_before`, `predicted_correct`, `observed_correct`, `p_after` dan versi parameter |
+| KNN dan rekomendasi | Mode kelas, waktu keputusan, versi fitur dan referensi, profil, k, jarak, dukungan per tindakan, pilihan, alasan dan status penggunaan cadangan |
+| Tahap belajar | ID rekomendasi yang diikuti, hasil berikutnya, batas waktu data latih, versi kalibrasi, metrik validasi dan tanggal aktivasi |
+
+Gunakan transaksi untuk perubahan yang saling bergantung. Pertahankan keunikan observasi pertama per pasangan mahasiswa–soal. Jangan tampilkan identitas tetangga kepada mahasiswa. Ekspor penelitian hanya memuat data yang diizinkan setelah persetujuan, memakai pseudonim dan mengecualikan kode mentah. Tinjau ulang kelayakan data saat persetujuan berubah.
+
+| Uji penerimaan | Hasil yang diharapkan |
+|---|---|
+| Solusi, kode awal dan kode kosong seluruh 21 soal | 100, 0 dan 0 dengan bobot awal |
+| Salah hubungan label saja | H05 tetap 100. H02 soal 2 menargetkan 90 sesuai usulan pencegahan penalti ganda. |
+| Salah lalu benar pada ID sama | Satu observasi 0, satu transisi, kedua hasil pengiriman tetap tersedia |
+| Dua pengiriman valid bersamaan pada ID sama | Hanya pengiriman pertama yang diterima dalam transaksi menghasilkan observasi dan transisi |
+| Gangguan sistem lalu jawaban benar tanpa solusi | Tidak ada observasi untuk gangguan. Jawaban sah pertama menghasilkan 1. |
+| Jawaban dan prior identik, waktu berbeda | Penguasaan BKT identik. Fitur waktu KNN dapat berbeda. |
+| Ubah hasil masa depan tanpa mengubah profil hingga t | Jarak dan urutan tetangga tetap sama untuk kumpulan referensi yang sama |
+| Tetangga kurang, jarak nol, seri, data dicabut atau bank habis | Keputusan deterministik, tidak ada pembagian dengan nol, alasan tercatat dan sesi dapat berakhir |
+| Kelas kontrol | Urutan soal tetap meskipun penguasaan atau hasil tetangga berbeda |
+
+Untuk evaluasi BKT, ukur AUC dan RMSE antara prediksi sebelum jawaban dan observasi sebenarnya pada mahasiswa uji terpisah. Untuk klasifikasi awal, laporkan akurasi, presisi, recall dan F1 per kelas. Untuk rekomendasi latihan, laporkan cakupan, frekuensi penggunaan cadangan dan keberhasilan pada soal berikutnya. Nilai dampak pembelajaran melalui perbandingan kelas adaptif dan kontrol. Pisahkan hasil simulasi, pilot dan eksperimen.
+
+## 8. Dasar keputusan
+
+- *Alur Diagram Adaptive Learning*, hlm. 1–3, Progres 6. Acuan utama pembimbing untuk siklus empat tahap dan penggabungan BKT dengan KNN.
+- *KNN + BKT + KC*, hlm. 1–3 dan 5–10, Progres 6. Dasar fitur dan contoh personalisasi. Tabel empat komponen pada hlm. 4 tidak digunakan untuk penilaian HTML.
+- *Transkrip Lengkap Bimbingan 5*, menit 06:36–07:56, 09:21–09:54, 13:00–13:59, 14:20–17:10 dan 24:50–26:00. Riwayat penempatan awal, aturan observasi, variasi bank, rancangan evaluasi dan pengacakan berstrata.
+- *Perubahan v1*, Progres 6, 28 Desember 2026. Cakupan HTML, penundaan BN, bobot 60/20/20 dan kalibrasi offline. Metrik jarak latihan masih memerlukan validasi.
+- [Jobsheet 01](../KC/kode-praktikum/jobsheet-01/Dokumentasi/01-konsep-dasar.md) dan [referensi HTML](../KC/Cheatsheet-PHP-HTML-CSS.md) menjadi acuan materi. SRS Oktober 2026 digunakan untuk menelusuri versi lama.

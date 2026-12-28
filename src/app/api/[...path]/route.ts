@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { db, id, json, transaction } from "@/lib/db";
 import { requireUser,checkMutation,createSession,destroySession,checkRateLimit,HttpError } from "@/lib/auth";
 import { getKCs,getExercises,getMaterials,getConfig } from "@/lib/content";
-import { submitPretest,recordAttempt,buildRecommendation,hasPretest,studentContext } from "@/lib/learning";
+import { submitPretest,recordAttempt,buildRecommendation,assignment,requireAssignment,refreshPlacement,hasPretest,studentContext } from "@/lib/learning";
 import { validateDAG } from "@/lib/adaptive/bayes-net";
 import { selectK } from "@/lib/adaptive/knn";
 import { configSchema,kcSchema,exerciseSchema,materialSchema,codeSchema,trainingSchema,rubricWeightsSchema } from "@/lib/validation";
@@ -52,6 +52,7 @@ async function handle(request:Request,context:Context) {
   if (route==="auth/logout"&&method==="POST") {await destroySession();return ok({next:"/login"});}
   const user=await requireUser();
   if (route==="me"&&method==="GET") {
+   if(user.role==="student")await transaction(tx=>refreshPlacement(user.id,tx));
    const profile=user.role==="student"?(await db.query("SELECT knn_label,method,model_version,created_at,features->'scores' AS scores,instrument_version,audit->'dataset' AS dataset FROM current_pretests WHERE user_id=$1",[user.id])).rows[0]??null:null;
    return ok({user,pretest:user.role==="student"?!!profile:null,profile});
   }
@@ -76,6 +77,11 @@ async function handle(request:Request,context:Context) {
    return ok(await submitPretest(user.id,input.answers,input.times,input.experience,input.prerequisite));
   }
   if (route==="recommendation"&&method==="GET") {await requireUser(["student"]);return ok(await transaction(tx=>buildRecommendation(user.id,tx)));}
+  if (route==="recommendation"&&method==="POST") {
+   await requireUser(["student"]);
+   const {kc_id}=z.object({kc_id:z.string().min(1).max(100)}).strict().parse(await body(request));
+   return ok(await transaction(tx=>buildRecommendation(user.id,tx,kc_id)));
+  }
   if (route==="attempts"&&method==="POST") {
    await requireUser(["student"]);
    const input=z.object({exercise_id:z.string(),code:codeSchema,tests_result:z.array(z.object({id:z.string(),passed:z.boolean(),error:z.string().max(1000).optional()})).min(1).max(15),selection:z.enum(["recommended","manual"]),recommendation_id:z.string().optional()}).parse(await body(request));
@@ -96,6 +102,7 @@ async function handle(request:Request,context:Context) {
    if (!ex) throw new HttpError(404,"Latihan tidak ditemukan.");
    await studentContext(user.id);
    if (!await hasPretest(user.id)) throw new HttpError(409,"Selesaikan pretest dahulu.");
+   await requireAssignment(user.id,ex.id);
    if (input) await db.query("INSERT INTO drafts(user_id,exercise_id,code) VALUES($1,$2,$3) ON CONFLICT(user_id,exercise_id) DO UPDATE SET code=$3,updated_at=now()",[user.id,ex.id,json(input.code)]);
    else await db.query("INSERT INTO drafts(user_id,exercise_id,code) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[user.id,ex.id,json(ex.starter_code)]);
    const {rows}=await db.query("SELECT * FROM drafts WHERE user_id=$1 AND exercise_id=$2",[user.id,ex.id]);
@@ -105,6 +112,7 @@ async function handle(request:Request,context:Context) {
    await requireUser(["student"]);const {exercise_id}=z.object({exercise_id:z.string()}).parse(await body(request));
    const exercise=(await getExercises()).find(e=>e.id===exercise_id);
    if (!exercise) throw new HttpError(404,"Latihan tidak ditemukan.");
+   await requireAssignment(user.id,exercise_id);
    const {rows}=await db.query("UPDATE drafts SET hints_used=LEAST(hints_used+1,$3) WHERE user_id=$1 AND exercise_id=$2 RETURNING hints_used",[user.id,exercise_id,exercise.hints.length]);
    if (!rows[0]) throw new HttpError(409,"Buka latihan dahulu.");
    return ok({hints:exercise.hints.slice(0,rows[0].hints_used),hints_used:rows[0].hints_used});
@@ -176,7 +184,14 @@ async function handle(request:Request,context:Context) {
    throw new HttpError(405,"Metode tidak didukung.");
   }
   if (["kc","exercises","materials"].includes(route)) {
-   if (method==="GET") return ok(route==="kc"?await getKCs():route==="exercises"?(await getExercises()).map(e=>user.role==="student"?{...e,hints:e.hints.map(()=>"Petunjuk tersedia melalui tombol hint.")}:e):await getMaterials());
+   if(method==="GET"){
+    if(route==="kc")return ok(await getKCs());
+    if(route==="materials")return ok(await getMaterials());
+    const exercises=await getExercises();
+    if(user.role!=="student")return ok(exercises);
+    const current=await assignment(user.id);
+    return ok(exercises.filter(e=>e.id===current?.exercise_id).map(e=>({...e,hints:e.hints.map(()=>"Petunjuk tersedia melalui tombol hint.")})));
+   }
    await requireUser(["lecturer","admin"]);
    if (method==="DELETE") {
     const {id:target}=z.object({id:z.string().min(1)}).parse(await body(request));

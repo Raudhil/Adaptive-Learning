@@ -4,49 +4,19 @@ import {updateBKT} from "../src/lib/adaptive/bkt";
 import {gradeHtml} from "../src/lib/assessment/grade-html";
 import {h01Tasks} from "../src/lib/assessment/h01-tasks";
 import {htmlExercises} from "../src/lib/assessment/html-exercises";
-import {H01_SIMULATION_PREFIX,PRETEST_INSTRUMENT_VERSION} from "../src/lib/curriculum";
-import {defaultConfig,pretestQuestions} from "../src/lib/seed-data";
-import type {CodeAssessment,Exercise,Level,TrainingRow} from "../src/lib/types";
+import {defaultConfig} from "../src/lib/seed-data";
+import type {CodeAssessment,Exercise} from "../src/lib/types";
+import {clamp,seed,simulatedCohort,type Profile} from "../src/lib/adaptive/simulated-pretest";
+export {seed};
 
 export const bank=htmlExercises.filter(ex=>ex.kcs[0].id==="H01");
-export const seed=20261224;
-type Split="train"|"validation"|"test";
-type Profile={split:Split; reference:TrainingRow; answers:number[]; ability:number; weakArea:number};
 export type Variant={id:string; exercise:string; html:string; grade:CodeAssessment};
 export const practiceFeatures=["p_after","difficulty","error_rate","avg_time_norm","hint_norm","C1","C2","C3","C4","E1","E2","Q1","Q2"] as const;
 export const indicatorKeys=["C1","C2","C3","C4","E1","E2","Q1","Q2"] as const;
-const levels:Level[]=["pemula","menengah","mahir"];
-const clamp=(v:number,low=0,high=1)=>Math.max(low,Math.min(high,v));
 const round=(v:number)=>Number(v.toFixed(8));
 
-// The distributions below are deliberate simulation assumptions, not fitted student parameters.
 export function simulation(count:number,initialSeed=seed) {
-  if(!Number.isSafeInteger(count)||count<30)throw Error("Minimal 30 profil untuk simulasi.");
-  let state=initialSeed>>>0;
-  function random(){
-    state=(Math.imul(1664525,state)+1013904223)>>>0;
-    return state/4294967296;
-  }
-  const choose=<T>(items:T[])=>items[Math.floor(random()*items.length)];
-  const noise=()=>(random()+random()+random()-1.5);
-  function createProfile(i:number):Profile {
-    // The three simulated labels overlap in their *observed* pretest scores.
-    const group=i%3,ability=.05+(group+random())*.3;
-    const answers=pretestQuestions.map((_,j)=>Number(random()<clamp(.27+.77*ability-.045*j,.18,.98)));
-    const score=answers.reduce((a,b)=>a+b,0)/answers.length;
-    const seconds=Math.round(clamp(445-300*ability+noise()*190,45,1200));
-    const experience=Math.round(clamp(1+4*ability+noise()*1.55,1,5));
-    const prerequisite=Math.round(clamp(36+60*ability+noise()*23,0,100));
-    return {
-      split:i%10<8?"train":i%10===8?"validation":"test",
-      ability,weakArea:Math.floor(random()*4),answers,
-      reference:{id:H01_SIMULATION_PREFIX+String(i+1).padStart(6,"0"),instrument_version:PRETEST_INSTRUMENT_VERSION,
-        label:levels[group],features:[score,seconds,experience,prerequisite]},
-    };
-  }
-  const profiles=Array.from({length:count},(_,i)=>createProfile(i));
-  const training=profiles.filter(p=>p.split==="train").map(p=>p.reference);
-  const demo=training.slice(0,300);
+  const {profiles,training,demo,random,choose,noise}=simulatedCohort(count,initialSeed);
   const variants = new Map<string,Variant>();
   function evaluate(ex:Exercise,html:string):Variant {
     const key=ex.id+"\n"+html;

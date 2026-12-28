@@ -48,6 +48,15 @@ test("Recommendation respects control sequence, first-observation availability a
  const mastery=Object.fromEntries(seedKCs.map(k=>[k.id,.2])),inference=inferReadiness(seedKCs,mastery,defaultConfig);
  const input={nodes:seedKCs,exercises:seedExercises,mastery,...inference,config:defaultConfig,mode:"adaptive" as const,recent:[],attempted:[],failures:{}};
  const r=recommend(input);assert.equal(r.kc_id,"H01");assert.deepEqual(r,recommend(input));
+ for(const [level,number] of [["pemula",1],["menengah",4],["mahir",7]] as const){
+  const start=recommend({...input,initialLevel:level,requestedKc:"H01"});
+  assert.equal(start.exercise_id,`simpus-h01-${number}-v3`);
+  assert.match(start.reason,new RegExp(level));
+  const practiced={...input,attempted:["simpus-h01-1-v3"]};
+  assert.deepEqual(recommend({...practiced,initialLevel:level}),recommend(practiced));
+  assert.equal(recommend({...input,mode:"control",initialLevel:level}).exercise_id,"simpus-h01-1-v3");
+  assert.equal(recommend({...input,mode:"control",requestedKc:"H02",initialLevel:level}).exercise_id,null);
+ }
  const control=recommend({...input,mode:"control",attempted:["simpus-h01-1-v3"]});assert.equal(control.exercise_id,"simpus-h01-2-v3");
  const next=recommend({...input,recent:[r.exercise_id!],attempted:[r.exercise_id!]});assert.notEqual(next.exercise_id,r.exercise_id);
 });

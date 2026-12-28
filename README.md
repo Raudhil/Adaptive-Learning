@@ -2,6 +2,14 @@
 
 Implementasi lokal SRS draf 0.1 (22 Oktober 2026). Next.js App Router + TypeScript, CodeMirror 6, PostgreSQL, KNN, BKT, dan Bayesian Network. Antarmuka Bahasa Indonesia; empat peran: mahasiswa, dosen, admin, peneliti.
 
+## Pemilihan latihan
+
+- Setelah pretest, KNN berbobot jarak menggunakan referensi aktif yang lolos pemeriksaan. Kelas adaptif simulasi dengan daftar referensi kosong memakai [300 profil sintetis](docs/knn-h01-simulasi.md). Kelas data nyata tidak memakai profil simulasi ini.
+- Profil awal berlaku untuk HTML secara keseluruhan. Saat pertama membuka setiap KC yang siap, pemula mendapat soal mudah, menengah mendapat soal sedang, dan mahir mendapat soal sulit. Sistem memilih kesulitan terdekat dengan 0,3, 0,5 atau 0,7 dan memakai ID sebagai pemecah seri.
+- Setelah percobaan pertama pada KC tersebut, pemilihan menggunakan penguasaan BKT, target peluang benar, riwayat soal dan kesiapan prasyarat. Pencarian tetangga dari riwayat latihan masih berupa simulasi terpisah. Kelas kontrol mengikuti urutan tetap.
+- Tombol **Kerjakan latihan** meminta rekomendasi untuk KC yang dibuka. Server membatasi editor, draf, petunjuk, dan pengiriman ke soal yang pernah diberikan sistem kepada mahasiswa di kelas itu. Soal tersebut tetap dapat dicoba ulang.
+- Pretest HTML yang sebelumnya hanya memakai skor sementara diproses kembali saat referensi KNN mencukupi. Keputusan awal disimpan di `audit.original`. Penguasaan yang sudah memiliki observasi tetap dipertahankan.
+
 ## Cakupan aktif HTML (24 Desember 2026)
 
 Bank H01 memuat tiga latihan mudah, tiga sedang dan tiga sulit. H02–H05 masing-masing tetap tiga latihan. Lihat [daftar soal dan ketentuan penilaian](docs/html-kc-assessment.md).
@@ -10,7 +18,7 @@ Gunakan `npm run data:h01` untuk menghasilkan 10.000 profil pretest, 90.000 peng
 
 Jalur belajar sementara hanya **H01-H05**: 5 KC HTML, 10 materi dan 21 latihan bawaan. Modul lain dinonaktifkan dari katalog, akses latihan, rekomendasi, penguasaan aktif, dan pretest. Data dan riwayatnya tetap disimpan. Konfigurasi cakupan berada di `src/lib/curriculum.ts`; Pola evaluasi H05 sudah diperluas ke H01-H04. KC pertama tetap mengikuti penguasaan dan kesiapan mahasiswa. Mulai ulang server yang masih berjalan agar view asesmen menggunakan versi HTML. Jika cakupan diperluas lagi, beri instrumen versi baru dan sesuaikan view `current_pretests`; jangan mencampur data latih antarversi.
 
-Pretest versi `simpus-html-mcq-v1` memakai 5 MCQ HTML yang sudah tersedia (satu per KC) dan 4 fitur KNN: skor HTML, waktu HTML, pengalaman, nilai prasyarat. Ini instrumen pengembangan yang belum divalidasi ahli; bukan instrumen penelitian final. Data latih versi 8/10 fitur tidak dipakai untuk instrumen ini. Tanpa referensi HTML yang cukup, sistem menggunakan aturan skor sementara dan mencatat metode tersebut. Asesmen lama tetap tersedia di `/history`. Pretest HTML yang baru tidak menimpa penguasaan HTML atau riwayat percobaan yang sudah ada.
+Pretest versi `simpus-html-mcq-v1` memakai 5 MCQ HTML yang sudah tersedia (satu per KC) dan 4 fitur KNN: skor HTML, waktu HTML, pengalaman, nilai prasyarat. Ini instrumen pengembangan yang belum divalidasi ahli; bukan instrumen penelitian final. Data latih versi 8/10 fitur tidak dipakai untuk instrumen ini. Jika referensi belum cukup, skor sementara tetap tersimpan. Kelas adaptif menunggu referensi KNN yang cukup sebelum membuka soal. Asesmen lama tetap tersedia di `/history`. Pretest HTML yang baru tidak menimpa penguasaan HTML atau riwayat percobaan yang sudah ada.
 
 Katalog lengkap tetap tersimpan: 25 KC, 50 materi, dan 81 latihan versi aktif sesuai sumber dosen di `KC/`. `db:seed` tetap memasang katalog lengkap secara aditif; penyaringan cakupan dilakukan pada aplikasi. H01 memeriksa sumber asli, bukan metadata wrapper preview.
 
@@ -34,7 +42,7 @@ H01 memeriksa pasangan tag pada kode asli, termasuk pembuka dan penutup berlebih
 
 H02–H05 memeriksa kode asli melalui `target-source.ts` dan `grade-targets.ts`. Hasil tes browser dilengkapi pemeriksaan ketepatan kode asli dari server. Rincian memuat jumlah pemeriksaan yang terpenuhi, skor dan kontribusi poin tiap indikator. Contoh kesalahan dan perhitungan tersedia dalam [panduan evaluasi](docs/html-kc-assessment.md).
 
-Halaman KC mahasiswa memuat nama, Uji Pemahaman, penjelasan dan pilihan latihan. Setelah pengiriman, workspace menampilkan nilai, tiga komponen dan rincian indikator. Dosen/admin mengelola rubrik melalui **Kelola konten → Konsep & rubrik → pilih H01-H05 → Bobot nilai evaluasi**. Definisi dan batas KC tampil bersama indikator. Bobot dapat diubah per KC dengan total wajib 100%; perubahan hanya berlaku untuk pengiriman berikutnya, dengan riwayat versi. Indikator tetap mengikuti evaluator.
+Halaman KC mahasiswa memuat nama, Uji Pemahaman, penjelasan dan satu tombol **Kerjakan latihan**. Setelah pengiriman, workspace menampilkan nilai, tiga komponen dan rincian indikator. Dosen/admin mengelola rubrik melalui **Kelola konten → Konsep & rubrik → pilih H01-H05 → Bobot nilai evaluasi**. Definisi dan batas KC tampil bersama indikator. Bobot dapat diubah per KC dengan total wajib 100%; perubahan hanya berlaku untuk pengiriman berikutnya, dengan riwayat versi. Indikator tetap mengikuti evaluator.
 
 Bagian **Prasyarat belajar** terpisah dari bobot nilai: 0,9 menyatakan kekuatan pengaruh prasyarat dalam kesiapan belajar. Pembaruan penguasaan BKT tetap menggunakan observasi pertama per latihan dan aturan hint penuh. Observasi benar HTML mensyaratkan tes lulus dan correctness penuh. Nilai evaluasi /100 tidak langsung menjadi probabilitas BKT; pengiriman hanya memperbarui penguasaan KC utama. KNN rekomendasi selama latihan belum ditambahkan oleh perubahan ini.
 

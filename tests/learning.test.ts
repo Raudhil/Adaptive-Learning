@@ -7,7 +7,8 @@ process.env.DATABASE_URL="";
 import { db,transaction,json,closeDB,store } from "../src/lib/db";
 import { seedKCs,seedExercises,seedSolutions,defaultConfig,pretestQuestions } from "../src/lib/seed-data";
 import { installCurriculum } from "../src/lib/curriculum-install";
-import { submitPretest,recordAttempt } from "../src/lib/learning";
+import { submitPretest,recordAttempt,buildRecommendation } from "../src/lib/learning";
+import { simulatedReference } from "../src/lib/adaptive/simulated-pretest";
 import { getH05RubricConfig,saveH05Rubric,getRubricConfig } from "../src/lib/assessment/rubric-config";
 test("Integration: pretest → attempt → first-only BKT → audit; full hint; transaction rollback",async()=>{
  try{
@@ -18,7 +19,25 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
    await tx.query("INSERT INTO enrollments(user_id,class_id) VALUES('student','course')");
   });
   const answers=Object.fromEntries(pretestQuestions.map(q=>[q.id,(q.answer+1)%4]));
-  const pretest=await submitPretest("student",answers,[10],1,null);assert.equal(pretest.method,"score-fallback");assert.equal(pretest.label,"pemula");
+  const pretest=await submitPretest("student",answers,[10],1,null);assert.equal(pretest.method,"distance-weighted-knn");assert.equal(pretest.label,"pemula");
+  assert.equal(pretest.next.exercise_id,"simpus-h01-1-v3");
+  assert.equal(pretest.neighbors.length,3);
+  const perfect=Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer]));
+  for(const [student,experience,prerequisite,level,task] of [
+   ["intermediate",3,null,"menengah",4],["advanced",5,99,"mahir",7]
+  ] as const){
+   await db.query("INSERT INTO users(id,email,name,role,password_hash) VALUES($1,$2,$1,'student','test')",[student,student+"@test.local"]);
+   await db.query("INSERT INTO enrollments(user_id,class_id) VALUES($1,'course')",[student]);
+   const placed=await submitPretest(student,perfect,[10],experience,prerequisite);
+   assert.equal(placed.label,level);
+   assert.equal(placed.next.exercise_id,`simpus-h01-${task}-v3`);
+   assert.equal(placed.neighbors.length,3);
+  }
+  const request=(kc:string)=>transaction(tx=>buildRecommendation("student",tx,kc));
+  assert.equal((await request("H01")).exercise_id,pretest.next.exercise_id);
+  assert.equal((await request("H05")).exercise_id,null);
+  const unassigned=seedExercises[8];
+  await assert.rejects(()=>recordAttempt("student",{exercise_id:unassigned.id,code:unassigned.starter_code,tests_result:[],selection:"manual"}),/Kerjakan latihan/);
   await assert.rejects(()=>submitPretest("student",answers,[1],1,null),/sekali/);
   const ex=seedExercises[0];await db.query("INSERT INTO drafts(user_id,exercise_id,code) VALUES('student',$1,$2)",[ex.id,json(ex.starter_code)]);
   const input={exercise_id:ex.id,code:seedSolutions[ex.id],tests_result:ex.tests.map(t=>({id:t.id,passed:true})),selection:"manual"};
@@ -38,7 +57,10 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
   assert.equal(duplicate.assessment?.components.find(c=>c.key==="efficiency")?.points,15);
   assert.deepEqual(duplicate.mastery,[]);
   assert.equal((await db.query("SELECT context->'assessment' AS assessment FROM attempts WHERE id=$1",[first.id])).rows[0].assessment.total,100);
+  // Set up ready prerequisite states for the independent rubric fixtures below.
+  await db.query("UPDATE mastery_states SET p_learned=.99 WHERE user_id='student'");
   for(const kcId of ["H02","H03","H04"]){
+   assert.equal((await request(kcId)).exercise_id,`simpus-${kcId.toLowerCase()}-1-v2`);
    const exercise=seedExercises.find(e=>e.kcs[0].id===kcId)!;
    const otherStates=(await db.query("SELECT kc_id,p_learned FROM mastery_states WHERE user_id='student' AND kc_id<>$1 ORDER BY kc_id",[kcId])).rows;
    await db.query("INSERT INTO drafts(user_id,exercise_id,code) VALUES('student',$1,$2)",[exercise.id,json(exercise.starter_code)]);
@@ -50,6 +72,7 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
    assert.deepEqual((await getRubricConfig(kcId)).weights,{correctness:60,efficiency:20,quality:20});
   }
   const h05=seedExercises.find(e=>e.id==="simpus-h05-1-v2")!;
+  assert.equal((await request("H05")).exercise_id,h05.id);
   const minifiedH05={...seedSolutions[h05.id],html:seedSolutions[h05.id].html.replace(/\n\s*/g,"")};
   await db.query("INSERT INTO drafts(user_id,exercise_id,code) VALUES('student',$1,$2)",[h05.id,json(h05.starter_code)]);
   const graded=await recordAttempt("student",{...input,exercise_id:h05.id,code:minifiedH05,tests_result:h05.tests.map(t=>({id:t.id,passed:true})),assessment:{total:999}} as Parameters<typeof recordAttempt>[1]);
@@ -79,5 +102,28 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
   const unchanged=await transaction(tx=>saveH05Rubric(changed.weights,changed.version,"teacher",tx));assert.equal(unchanged.version,changed.version);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM kc_assessment_rubrics WHERE active")).rows[0].n,1);
   assert.equal((await db.query("SELECT weight FROM kc_prerequisites WHERE kc_id='H05' AND prereq_kc_id='H02'")).rows[0].weight,.9,"evaluation weights do not modify prerequisites");
+  // A real class must wait for its reference data. Reuse the pretest when that data arrives.
+  await db.query("INSERT INTO users(id,email,name,role,password_hash) VALUES('waiting','waiting@test.local','Waiting','student','test')");
+  await db.query("INSERT INTO classes(id,name,lecturer_id,join_code,mode,data_kind) VALUES('real','Real','teacher','REAL','adaptive','real')");
+  await db.query("INSERT INTO enrollments(user_id,class_id) VALUES('waiting','real')");
+  const waiting=await submitPretest("waiting",answers,[10],1,null);
+  assert.equal(waiting.method,"score-fallback");
+  assert.equal(waiting.next.exercise_id,null);
+  const setTraining=async(training:typeof simulatedReference)=>db.query("UPDATE model_params SET values=$1 WHERE active=true",[json({...defaultConfig,training})]);
+  await setTraining(simulatedReference);
+  const resume=()=>transaction(tx=>buildRecommendation("waiting",tx,"H01"));
+  assert.equal((await resume()).exercise_id,null);
+  await db.query("UPDATE mastery_states SET p_learned=.63 WHERE user_id='waiting' AND kc_id='H02'");
+  const reference=simulatedReference.slice(0,30).map((row,i)=>({...row,id:"fixture-"+i,label:"mahir" as const}));
+  await setTraining(reference);
+  assert.equal((await resume()).exercise_id,"simpus-h01-7-v3");
+  const upgraded=(await db.query("SELECT * FROM current_pretests WHERE user_id='waiting'")).rows[0];
+  assert.equal(upgraded.method,"distance-weighted-knn");
+  assert.equal(upgraded.audit.original.method,"score-fallback");
+  assert.equal(upgraded.audit.initialMastery.H01,.8);
+  assert.equal(upgraded.audit.initialMastery.H02,.63);
+  assert.deepEqual(upgraded.answers,answers);
+  await setTraining(reference.map(r=>({...r,label:"pemula"})));
+  assert.equal((await resume()).exercise_id,"simpus-h01-7-v3","keep the initial classification stable");
  }finally{await closeDB();}
 });

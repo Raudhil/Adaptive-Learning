@@ -2,13 +2,14 @@ import { db, id, json, transaction, type DB } from "./db";
 import { getConfig, getExercises, getKCs } from "./content";
 import { inferReadiness } from "./adaptive/bayes-net";
 import { updateBKT, predictCorrect } from "./adaptive/bkt";
+import { simulatedReference, seed } from "./adaptive/simulated-pretest";
 import { classify } from "./adaptive/knn";
 import { recommend } from "./adaptive/recommender";
 import { pretestQuestions, PRETEST_INSTRUMENT_VERSION } from "./seed-data";
 import { effectiveTraining } from "./pilot";
 import { HttpError } from "./auth";
-import type { Code, TestResult } from "./types";
-import { ACTIVE_MODULES, PRETEST_MODULES, CURRICULUM_VERSION } from "./curriculum";
+import type { Code, TestResult, ModelConfig } from "./types";
+import { H01_SIMULATION_PREFIX, ACTIVE_MODULES, PRETEST_MODULES, CURRICULUM_VERSION } from "./curriculum";
 import { gradeHtml } from "./assessment/grade-html";
 import { isHtmlKC } from "./assessment/html-rubrics";
 import { getRubricConfig } from "./assessment/rubric-config";
@@ -20,9 +21,43 @@ export async function studentContext(userId:string,tx:DB=db) {
 export async function hasPretest(userId:string,tx:DB=db) {
  return !!(await tx.query("SELECT user_id FROM current_pretests WHERE user_id=$1",[userId])).rows.length;
 }
+async function place(features:number[],course:Record<string,unknown>,config:ModelConfig,tx:DB) {
+ const builtIn=course.mode==="adaptive" && course.data_kind==="simulation" && !config.training.length;
+ const synthetic=config.dataset?.kind==="simulation" || config.training.some(r=>r.id.startsWith(H01_SIMULATION_PREFIX));
+ const configured=course.data_kind==="real" && synthetic ? [] : config.training;
+ const training=await effectiveTraining(builtIn?simulatedReference:configured,tx);
+ const fallbackThresholds=config.fallbackThresholds??{intermediate:.4,advanced:.75};
+ const result=classify(features,training,config.k,config.minTraining,fallbackThresholds);
+ const dataset=builtIn?{source:"built-in",kind:"simulation",seed,rubricVersions:[]}
+   :training.length&&config.dataset?config.dataset:{source:"manual",kind:"unverified",rubricVersions:[]};
+ const audit={k:config.k,minTraining:config.minTraining,fallbackThresholds,dataset,effectiveTrainingIds:training.map(r=>r.id),initialProbability:config.initialByLevel[result.label]};
+ return {result,audit};
+}
+
+// Upgrade earlier score-only profiles once, retaining the original decision and all observed BKT states.
+export async function refreshPlacement(userId:string,tx:DB) {
+ const previous=(await tx.query("SELECT * FROM current_pretests WHERE user_id=$1 AND method='score-fallback' FOR UPDATE",[userId])).rows[0];
+ if(!previous?.features.raw)return;
+ const course=await studentContext(userId,tx);
+ if(course.mode!=="adaptive")return;
+ const params=await getConfig(tx);
+ const {result,audit}=await place(previous.features.raw,course,params.values,tx);
+ if(result.method!=="distance-weighted-knn")return;
+ await tx.query(`UPDATE mastery_states s SET p_learned=$2,updated_at=now() WHERE s.user_id=$1
+   AND s.kc_id=ANY($3::text[]) AND s.p_learned=$4
+   AND NOT EXISTS (SELECT 1 FROM mastery_log l WHERE l.user_id=s.user_id AND l.kc_id=s.kc_id)`,
+   [userId,audit.initialProbability,(await getKCs(tx)).map(k=>k.id),previous.audit.initialProbability]);
+ const states=(await tx.query("SELECT kc_id,p_learned FROM mastery_states WHERE user_id=$1",[userId])).rows;
+ const initialMastery=Object.fromEntries(states.map(s=>[s.kc_id,s.p_learned]));
+ const original={method:previous.method,label:previous.knn_label,model:previous.model_version,audit:previous.audit};
+ await tx.query(`UPDATE pretest_results SET method=$2,knn_label=$3,neighbors=$4,model_version=$5,audit=$6
+   WHERE user_id=$1 AND instrument_version=$7`,[userId,result.method,result.label,json(result.neighbors),params.version,
+   json({...previous.audit,...audit,initialMastery,original,reclassifiedAt:new Date().toISOString()}),PRETEST_INSTRUMENT_VERSION]);
+}
+
 export async function submitPretest(userId:string,answers:Record<string,number>,times:number[],experience:number,prerequisite:number|null) {
  return transaction(async tx=> {
-  await studentContext(userId,tx);
+  const course=await studentContext(userId,tx);
   if (await hasPretest(userId,tx)) throw new HttpError(409,"Pretest hanya dapat dikirim sekali.");
   if (Object.keys(answers).length!==pretestQuestions.length || pretestQuestions.some(q=>answers[q.id]===undefined || answers[q.id]<0 || answers[q.id]>=q.options.length)) throw new HttpError(400,"Lengkapi seluruh jawaban pretest.");
   if(times.length!==PRETEST_MODULES.length||times.some(t=>!Number.isFinite(t)||t<0||t>1800))throw new HttpError(400,`Waktu pretest harus berisi ${PRETEST_MODULES.length} modul (detik).`);
@@ -32,12 +67,10 @@ export async function submitPretest(userId:string,answers:Record<string,number>,
   const features=[...scores,...times,experience,prerequisite??50];
   const params=await getConfig(tx), nodes=await getKCs(tx);
   if(!nodes.length||nodes.some(k=>k.curriculum_version!==CURRICULUM_VERSION))throw new HttpError(503,"Kurikulum belum dimigrasikan; jalankan db:migrate:kc25 atau db:seed sebelum pretest baru.");
-  const training=await effectiveTraining(params.values.training,tx);
-  const thresholds=params.values.fallbackThresholds??{intermediate:0.4,advanced:0.75};
-  const result=classify(features,training,params.values.k,params.values.minTraining,thresholds);
+  const {result,audit:placement}=await place(features,course,params.values,tx);
   const existing=(await tx.query("SELECT kc_id,p_learned FROM mastery_states WHERE user_id=$1",[userId])).rows;
   const mastery=Object.fromEntries(nodes.map(k=>[k.id,existing.find(s=>s.kc_id===k.id)?.p_learned??params.values.initialByLevel[result.label]]));
-  const audit={scope:ACTIVE_MODULES.join(","),curriculum_version:CURRICULUM_VERSION,modules:PRETEST_MODULES,k:params.values.k,minTraining:params.values.minTraining,fallbackThresholds:thresholds,effectiveTrainingIds:training.map(row=>row.id),dataset:training.length?params.values.dataset??{source:"manual",kind:"unverified",rubricVersions:[]}:{source:"manual",kind:"unverified",rubricVersions:[]},initialProbability:params.values.initialByLevel[result.label],initialMastery:mastery,questions:pretestQuestions};
+  const audit={scope:ACTIVE_MODULES.join(","),curriculum_version:CURRICULUM_VERSION,modules:PRETEST_MODULES,...placement,initialMastery:mastery,questions:pretestQuestions};
   await tx.query("INSERT INTO pretest_results(user_id,features,answers,knn_label,neighbors,model_version,method,instrument_version,audit) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",[userId,json({raw:features,scores,prerequisiteMissing:prerequisite===null}),json(answers),result.label,json(result.neighbors),params.version,result.method,PRETEST_INSTRUMENT_VERSION,json(audit)]);
   const {readiness}=inferReadiness(nodes,mastery,params.values);
   // A new pretest instrument must not reset existing KC evidence or duplicate state rows.
@@ -45,9 +78,13 @@ export async function submitPretest(userId:string,answers:Record<string,number>,
   return {...result,scores,next:await buildRecommendation(userId,tx)};
  });
 }
-export async function buildRecommendation(userId:string,tx:DB=db) {
+export async function buildRecommendation(userId:string,tx:DB=db,requestedKc?:string) {
  const course=await studentContext(userId,tx);
- if (!await hasPretest(userId,tx)) throw new HttpError(409,"Selesaikan pretest terlebih dahulu.");
+ await refreshPlacement(userId,tx);
+ const profile=(await tx.query("SELECT knn_label,method,model_version FROM current_pretests WHERE user_id=$1",[userId])).rows[0];
+ if(!profile)throw new HttpError(409,"Selesaikan pretest terlebih dahulu.");
+ if(course.mode==="adaptive" && profile.method!=="distance-weighted-knn")
+   return {id:null,kc_id:null,exercise_id:null,predicted:null,repeat:false,reason:"Referensi KNN belum cukup. Hubungi dosen untuk mengaktifkan data referensi yang sesuai.",param_version:profile.model_version};
  const params=await getConfig(tx), nodes=await getKCs(tx), exercises=(await getExercises(tx)).filter(e=>e.assessment_ready!==false);
  const {rows:states}=await tx.query("SELECT * FROM mastery_states WHERE user_id=$1",[userId]);
  const mastery=Object.fromEntries(nodes.map(k=>[k.id,states.find(s=>s.kc_id===k.id)?.p_learned??params.values.bkt.initial]));
@@ -60,12 +97,29 @@ export async function buildRecommendation(userId:string,tx:DB=db) {
   const related=attempts.filter(a=>exercises.find(e=>e.id===a.exercise_id)?.kcs.some(x=>x.id===k.id));
   let n=0; for (const a of related) {if (a.passed) break;n++;} failures[k.id]=n;
  }
- const input={nodes,exercises,mastery,...inference,config:params.values,mode:course.mode,recent:[...new Set(attempts.map(a=>a.exercise_id))].slice(0,params.values.recentSessions),attempted:[...new Set(attempts.map(a=>a.exercise_id))],failures};
+ const input={requestedKc,initialLevel:profile.knn_label,nodes,exercises,mastery,...inference,config:params.values,mode:course.mode,recent:[...new Set(attempts.map(a=>a.exercise_id))].slice(0,params.values.recentSessions),attempted:[...new Set(attempts.map(a=>a.exercise_id))],failures};
  const next=recommend(input),recId=id();
  // Store complete effective model inputs, including version, for audit and replay.
- await tx.query("INSERT INTO recommendations(id,user_id,kc_id,exercise_id,reason,inputs) VALUES($1,$2,$3,$4,$5,$6)",[recId,userId,next.kc_id,next.exercise_id,next.reason,json({curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,mastery,readiness:inference.readiness,posterior:inference.posterior,failures,mode:course.mode,recent:input.recent,attempted:input.attempted,param_version:params.version,exerciseSnapshot:exercises.map(e=>({id:e.id,kcs:e.kcs,difficulty:e.difficulty})),kcSnapshot:nodes,algorithm:"hybrid-v1"})]);
+ await tx.query("INSERT INTO recommendations(id,user_id,kc_id,exercise_id,reason,inputs) VALUES($1,$2,$3,$4,$5,$6)",[recId,userId,next.kc_id,next.exercise_id,next.reason,json({curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,mastery,readiness:inference.readiness,posterior:inference.posterior,failures,mode:course.mode,recent:input.recent,attempted:input.attempted,param_version:params.version,exerciseSnapshot:exercises.map(e=>({id:e.id,kcs:e.kcs,difficulty:e.difficulty})),kcSnapshot:nodes,algorithm:"guided-v2",classId:course.id,requestedKc,initialLevel:input.initialLevel,placementModel:profile.model_version,placementMethod:profile.method})]);
  return {...next,id:recId,param_version:params.version};
 }
+// Only server-issued exercises from the current class can be opened or retried.
+export async function assignment(userId:string,exerciseId?:string,tx:DB=db,recId?:string){
+ const {rows}=await tx.query(`SELECT r.id,r.exercise_id FROM recommendations r
+   JOIN enrollments e ON e.user_id=r.user_id AND e.class_id=r.inputs->>'classId'
+   JOIN classes c ON c.id=e.class_id AND c.mode=r.inputs->>'mode'
+   JOIN current_pretests p ON p.user_id=r.user_id AND p.instrument_version=r.inputs->>'instrument_version'
+   WHERE r.user_id=$1 AND r.inputs->>'algorithm'='guided-v2' AND r.exercise_id IS NOT NULL
+   AND ($2::text IS NULL OR r.exercise_id=$2) AND ($3::text IS NULL OR r.id=$3)
+   ORDER BY r.created_at DESC,r.id DESC LIMIT 1`,[userId,exerciseId??null,recId??null]);
+ return rows[0];
+}
+export async function requireAssignment(userId:string,exerciseId:string,tx:DB=db,recId?:string) {
+ const issued=await assignment(userId,exerciseId,tx,recId);
+ if(!issued)throw new HttpError(403,"Buka halaman KC dan pilih Kerjakan latihan untuk mendapatkan soal.");
+ return issued;
+}
+
 export async function recordAttempt(userId:string,input:{exercise_id:string;code:Code;tests_result:TestResult[];selection:string;recommendation_id?:string}) {
  return transaction(async tx=> {
   await studentContext(userId,tx);
@@ -76,6 +130,7 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
   const nodes=await getKCs(tx);
   if(exercise.kcs.some(k=>!nodes.some(n=>n.id===k.id&&n.assessment_ready!==false)))throw new HttpError(409,"Evaluator KC belum siap atau KC tidak termasuk kurikulum aktif.");
   if(exercise.tests.length<2)throw new HttpError(409,"Instrumen otomatis belum memiliki beberapa test case yang valid.");
+  const recommendation=await requireAssignment(userId,exercise.id,tx,input.recommendation_id);
   const ids=input.tests_result.map(t=>t.id);
   if (new Set(ids).size!==exercise.tests.length || ids.length!==exercise.tests.length || exercise.tests.some(t=>!ids.includes(t.id))) throw new HttpError(400,"Hasil tes tidak sesuai latihan.");
   const {rows:drafts}=await tx.query("SELECT * FROM drafts WHERE user_id=$1 AND exercise_id=$2",[userId,exercise.id]);
@@ -89,8 +144,7 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
   const {rows:earlier}=await tx.query("SELECT id FROM attempts WHERE user_id=$1 AND exercise_id=$2 LIMIT 1",[userId,exercise.id]);
   const first=!earlier.length, attemptId=id(),params=await getConfig(tx);
   const duration=Math.max(0,Math.min(2147483647,Date.now()-new Date(drafts[0].started_at).getTime()));
-  const recommendation=input.recommendation_id?(await tx.query("SELECT id,exercise_id FROM recommendations WHERE id=$1 AND user_id=$2",[input.recommendation_id,userId])).rows[0]:null;
-  const selection=recommendation?.exercise_id===exercise.id&&input.selection==="recommended"?"recommended":"manual";
+  const selection="recommended";
   await tx.query("INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",[attemptId,userId,exercise.id,json(input.code),passed,json(input.tests_result),hints,duration,first,selection,json({param_version:params.version,curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,evaluator:exercise.evaluator,exerciseSnapshot:exercise,assessment,fullHint,source:"client-reported",recommendation_id:recommendation?.id??null})]);
   const updates=[];
   if (first) for (const kc of exercise.kcs) {
@@ -101,7 +155,7 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
    await tx.query("INSERT INTO mastery_log(id,user_id,kc_id,attempt_id,p_before,p_after,predicted_correct,observed_correct,param_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",[id(),userId,kc.id,attemptId,before,after,predictCorrect(before,bkt),observed,params.version]);
    updates.push({kc:kc.id,p_before:before,p_after:after});
   }
-  if (recommendation) await tx.query("UPDATE recommendations SET accepted=$1 WHERE id=$2 AND user_id=$3",[selection==="recommended",recommendation.id,userId]);
+  await tx.query("UPDATE recommendations SET accepted=true WHERE id=$1 AND user_id=$2",[recommendation.id,userId]);
   const next=await buildRecommendation(userId,tx);
   return {id:attemptId,passed,is_first:first,full_hint:fullHint,mastery:updates,next,assessment,param_version:params.version};
  });

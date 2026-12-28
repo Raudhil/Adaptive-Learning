@@ -105,7 +105,7 @@ Instruksi soal harus cocok dengan kontrak aktif dan mempunyai satu KC utama yang
 
 **Dosen:** Kelola konten → Konsep & rubrik → pilih H01–H05 → Bobot nilai evaluasi. Definisi kemampuan, batas penilaian, indikator dan rumus tampil untuk KC terpilih. Dosen/admin dapat mengubah tiga bobot dengan total wajib 100%. Form prasyarat belajar terpisah: angka 0,9 adalah kekuatan hubungan prasyarat, bukan bobot nilai tugas.
 
-**Mahasiswa:** Belajar → pilih KC → Uji Pemahaman → pilih latihan → lengkapi kode awal → Jalankan tes & kirim. Halaman KC hanya memuat nama, penjelasan pengujian dan pilihan latihan. Setelah pengiriman, workspace menampilkan nilai /100, kontribusi tiga komponen, dan rincian indikator 1/0,5/0. Dosen dapat melihat hasil melalui detail mahasiswa pada kelas.
+**Mahasiswa:** Belajar → pilih KC → Uji Pemahaman → Kerjakan latihan → lengkapi kode awal → Jalankan tes & kirim. Halaman KC hanya memuat nama, penjelasan pengujian dan satu tombol untuk menerima soal dari sistem. Setelah pengiriman, workspace menampilkan nilai /100, kontribusi tiga komponen, dan rincian indikator 1/0,5/0. Dosen dapat melihat hasil melalui detail mahasiswa pada kelas.
 
 Server menghitung skor dari kode mahasiswa. Nilai dan rubrik disimpan dalam `attempts.context.assessment`. CSV attempts memuat versi bobot, skor komponen, nilai evaluasi dan versi indikator (`criteria_version`).
 
@@ -117,7 +117,7 @@ Perubahan ini tidak menambah KNN rekomendasi selama latihan. KNN pretest dan alg
 
 Migrasi menandai versi sebelumnya dengan `superseded_by`. H01 v1 dan v2 digantikan oleh H01 v3 pada katalog aktif. Draf, kode, hasil tes dan observasi lama tidak ditimpa. ID baru menghitung observasi pertama baru tanpa menghapus penguasaan yang sudah ada.
 
-Bobot aktif yang telah disimpan dosen untuk indikator H01 v2 dan v3 dipertahankan saat memakai indikator v4. Rubrik baru hanya memengaruhi penilaian selanjutnya. Muat ulang daftar latihan setelah server diperbarui.
+Bobot aktif yang telah disimpan dosen untuk indikator H01 v2 dan v3 dipertahankan saat memakai indikator v4. Rubrik baru hanya memengaruhi penilaian selanjutnya. Muat ulang halaman KC setelah server diperbarui.
 
 Perubahan bobot berikutnya membuat versi baru pada `kc_assessment_rubrics` dan hanya berlaku bagi pengiriman selanjutnya. Penyimpanan dari draf versi lama ditolak agar perubahan dosen lain tidak tertimpa. Jangan menjalankan seed/migrasi dari proses kedua ketika server PGlite lokal masih memegang database yang sama.
 
