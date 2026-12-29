@@ -57,10 +57,11 @@ class TargetParser extends Parser<DefaultTreeAdapterMap> {
   }
 }
 
-function owned(kind: HtmlTaskContract["kind"], tag: string, name: string) {
+function owned({kind,expected}: HtmlTaskContract, tag: string, name: string) {
   if (kind === "form") {
     if (tag === "form") return ["id","method","action","novalidate"].includes(name);
-    return ["type","name","required","min","max","step","maxlength","value","disabled","readonly","form","multiple","formnovalidate"].includes(name);
+    return ["type","name","required","min","max","step","maxlength","value","disabled","readonly","form","multiple","formnovalidate"].includes(name) ||
+      !!expected.fields?.some(f=>name in f.constraints);
   }
   if (kind === "labels") return ["id","for","aria-describedby"].includes(name);
   if (kind === "links") return name === "href";
@@ -69,8 +70,9 @@ function owned(kind: HtmlTaskContract["kind"], tag: string, name: string) {
 }
 
 export function readTargets(task: HtmlTaskContract, html: string) {
-  if (task.kind === "document" || task.kind==="analysis") throw Error("Gunakan evaluator H01.");
+  if (task.kind === "document" || task.kind==="analysis") throw Error("Gunakan evaluator lain untuk dokumen dan analisis.");
   const tags = new Set(tagsByKind[task.kind]);
+  if (task.expected.sections?.some(s=>s.cards)) tags.add("article").add("h3");
   const duplicates: number[] = [];
   const parser = new TargetParser({sourceCodeLocationInfo:true, onParseError(error) {
     if (error.code === "duplicate-attribute") duplicates.push(error.startOffset);
@@ -120,10 +122,10 @@ export function readTargets(task: HtmlTaskContract, html: string) {
         const end = duplicates[index++];
         let start = end;
         while (start > loc.startOffset && !/[\s/=<>]/.test(html[start-1])) start--;
-        if (owned(task.kind,t.tagName,html.slice(start,end).toLowerCase())) duplicateLines.add(loc.startLine);
+        if (owned(task,t.tagName,html.slice(start,end).toLowerCase())) duplicateLines.add(loc.startLine);
       }
       for (const a of t.attrs) {
-        if (!owned(task.kind,t.tagName,a.name)) continue;
+        if (!owned(task,t.tagName,a.name)) continue;
         const pos = loc.attrs?.[a.name];
         if (!pos) continue;
         const raw = html.slice(pos.startOffset,pos.endOffset);
@@ -167,7 +169,7 @@ export function readTargets(task: HtmlTaskContract, html: string) {
     const tag = n.tagName;
     features.add(tag);
     for (const a of n.attrs) {
-      if (owned(task.kind,tag,a.name) && (a.value.trim() || ["required","disabled","readonly","multiple"].includes(a.name)))
+      if (owned(task,tag,a.name) && (a.value.trim() || ["required","disabled","readonly","multiple"].includes(a.name)))
         features.add(JSON.stringify([tag,a.name,a.value]));
     }
     if (["h1","h2","label","button","a","caption","th","td","option"].includes(tag)) {

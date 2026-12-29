@@ -11,7 +11,7 @@ export const htmlExercises:Exercise[]=Object.entries(HTML_TASK_CONTRACTS).map(([
  kcs:[{id:task.kc_id,weight:1}],
  tests:task.tests.map(([description,script],i)=>({id:`${id}-t${i+1}`,description,script,timeout_ms:1500})),
  curriculum_version:CURRICULUM_VERSION,evaluator:task.kind==="document"||task.analysis?"source":"dom",assessment_ready:true,
- assessment_note:"",sources:["KC/kode-praktikum/jobsheet-01/Dokumentasi/01-konsep-dasar.md",
+ assessment_note:"",sources:task.sources??["KC/kode-praktikum/jobsheet-01/Dokumentasi/01-konsep-dasar.md",
    ...(task.expected.viewport||task.analysis?["KC/Cheatsheet-PHP-HTML-CSS.md","KC/Jobsheet-Praktikum-Perpustakaan.md"]:[])],
 }));
 export const htmlSolutions=Object.fromEntries(Object.entries(HTML_TASK_CONTRACTS).map(([id,task])=>[id,task.solution]));

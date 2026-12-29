@@ -21,7 +21,7 @@ Dokumen ini menjadi acuan pengembangan latihan HTML SIMPUS-Mini. **Diagram pembi
 
 Pembaruan penguasaan mahasiswa berlangsung saat latihan. Parameter model yang dipakai untuk satu keputusan tetap dapat ditelusuri. KNN tidak menulis ulang probabilitas BKT. **Bayesian Network (BN) ditunda untuk MVP.** Relasi prasyarat HTML tetap dipakai sebagai aturan kurikulum. Kelas kontrol mengikuti urutan tetap, meskipun hasilnya dicatat untuk analisis.
 
-**Saat ini.** [Layanan belajar](../src/lib/learning.ts) masih memakai KNN untuk penempatan awal, BKT dan [inferensi BN](../src/lib/adaptive/bayes-net.ts) untuk kesiapan. [Pemilih latihan](../src/lib/adaptive/recommender.ts) belum mencari tetangga selama latihan. [Simulasi H01](knn-h01-simulasi.md) adalah contoh terpisah. Bagian 5–6 mendefinisikan tujuan implementasi baru.
+**Saat ini.** [Layanan belajar](../src/lib/learning.ts) masih memakai KNN untuk penempatan awal, BKT dan [inferensi BN](../src/lib/adaptive/bayes-net.ts) untuk kesiapan. [Pemilih latihan](../src/lib/adaptive/recommender.ts) belum mencari tetangga selama latihan. [Simulasi H01](knn-h01-simulasi.md) dan [simulasi H02–H05](knn-html-simulasi.md) adalah data terpisah untuk percobaan. Bagian 5–6 mendefinisikan tujuan implementasi baru.
 
 ## 2. Peta dan batas lima KC
 
@@ -33,7 +33,7 @@ Satu *Knowledge Component* (KC) mewakili satu kemampuan yang dapat diamati. Seti
 | **H02 · HTML semantik dan aksesibilitas** | H01 | C1 elemen sesuai fungsi. C2 hierarki heading atau hubungan label–kontrol. C3 nama navigasi, bantuan dan konteks aksi yang dapat dipahami. | Jangan menilai tujuan tautan, tipe dan batas input atau pasangan data tabel. |
 | **H03 · Teks tautan dan jalur relatif** | H01 | C1 teks setiap tautan. C2 `href` relatif dan portabel. C3 tujuan yang benar setelah jalur diuraikan dari lokasi dokumen. | Heading dan pembungkus navigasi disediakan. Penilaian berfokus pada tautan yang diminta. |
 | **H04 · Tabel HTML** | H02 | C1 struktur eksplisit `table/thead/tbody/tr`. C2 nama dan urutan header. C3 isi sel sesuai baris dan kolom. C4 `caption` dan `scope="col"`. | Semantik khusus tabel dinilai di H04. Landmark halaman dan kerangka dokumen berada di luar tugas. |
-| **H05 · Form HTML dan batas isian** | H02 | C1 form, `method`, `action` dan tombol kirim bila diminta. C2 kontrol aktif, pemilik form, `name` dan tipe. C3 `required`. C4 `min/max/step`, `maxlength` dan pilihan `select` sesuai kontrak. | Label tersedia sebagai pendukung. Abaikan kesalahan hubungan label–kontrol saat menilai H05. Tidak ada eksekusi PHP. |
+| **H05 · Form HTML dan batas isian** | H02 | C1 form, `method`, `action` dan tombol kirim bila diminta. C2 kontrol aktif, pemilik form, `name` dan tipe. C3 `required` pada isian wajib dan tanpa `required` pada isian yang disebut boleh kosong. C4 `min/max/step`, `minlength/maxlength`, nilai tetap dan pilihan `select` sesuai kontrak. | Label tersedia sebagai pendukung. Abaikan kesalahan hubungan label–kontrol saat menilai H05. Tidak ada eksekusi PHP. |
 
 **Pemetaan arsip.** H1 → H01, H2 → H03 dan sebagian H02, H3 → H05, H4 → H02. H04 tidak memiliki padanan langsung. Pertahankan ID dan bukti lama. Pemetaan konsep tidak membenarkan menggandakan observasi historis atau mengubah H3 menjadi H03. Lihat [versi kurikulum](../src/lib/curriculum.ts).
 
@@ -51,21 +51,21 @@ Satu *Knowledge Component* (KC) mewakili satu kemampuan yang dapat diamati. Seti
 
 | KC | Latihan bawaan | Versi soal dan indikator |
 |---|---|---|
-| H01 | 18 soal. Lima jenis aktivitas dengan editor HTML (1–15) dan analisis kode tanpa editor (16–18). Lihat [matriks aktivitas](html-kc-assessment.md#3-kontrak-latihan). | `simpus-h01-{1..18}-v3`, `h01-criteria-v4` atau `h01-analysis-v1` |
-| H02 | Landmark beranda, form anggota berlabel, hierarki katalog | `simpus-h02-{1..3}-v2`, `h02-criteria-v3` |
-| H03 | Menu beranda, menu halaman buku, tautan kembali dari form anggota | `simpus-h03-{1..3}-v2`, `h03-criteria-v3` |
-| H04 | Katalog buku, daftar anggota, riwayat peminjaman | `simpus-h04-{1..3}-v2`, `h04-criteria-v3` |
-| H05 | Stok buku, identitas anggota, tahun dan kategori | `simpus-h05-{1..3}-v2`, `h05-criteria-v3` |
+| H01 | Kerangka, metadata, judul tab dan isi halaman | `simpus-h01-{1..18}-v3`, `h01-criteria-v4` atau `h01-analysis-v1` |
+| H02 | Susunan halaman dan label form | `simpus-h02-{1..18}-v2`, `h02-criteria-v3` atau `h02-analysis-v1` |
+| H03 | Menu dan path dari berbagai folder | `simpus-h03-{1..18}-v2`, `h03-criteria-v3` atau `h03-analysis-v1` |
+| H04 | Tabel buku, anggota, stok dan peminjaman | `simpus-h04-{1..18}-v2`, `h04-criteria-v3` atau `h04-analysis-v1` |
+| H05 | Form buku, anggota, login, pencarian dan peminjaman | `simpus-h05-{1..18}-v2`, `h05-criteria-v3` atau `h05-analysis-v1` |
 
-Saat ini terdapat 10 materi dan 30 latihan aktif. Kesulitan awal 0,3 / 0,5 / 0,7 mewakili mudah / sedang / sulit. H01 memiliki enam soal per tingkat, H02–H05 masing-masing satu per tingkat. Jumlah ini belum memenuhi arahan 6–8 variasi per KC untuk H02–H05. Nilai kesulitan perlu dikalibrasi.
+Saat ini terdapat 10 materi dan 90 latihan aktif, yaitu 18 untuk setiap KC. Kesulitan awal 0,3 / 0,5 / 0,7 mewakili mudah / sedang / sulit. Setiap tingkat memuat enam jenis aktivitas. Lima jenis memakai editor HTML (soal 1–15) dan satu berupa analisis kode tanpa editor (soal 16–18). Lihat [matriks aktivitas](html-kc-assessment.md#3-kontrak-latihan). Jumlah ini memenuhi arahan 6–8 variasi per KC. Nilai kesulitan perlu dikalibrasi.
 
 Kontrak mengikat ID soal, instruksi persis, KC tunggal, kode awal, target, tes, petunjuk dan solusi acuan. Tolak kontrak yang tidak cocok sebelum penilaian. H01 memeriksa sumber asli, termasuk tag yang diabaikan parser. H02–H05 memadukan tes DOM terisolasi dengan pemeriksaan sumber di server. Semua tugas HTML meminta penyelesaian tanpa JavaScript. Uji persyaratan fungsional dan terima variasi yang setara sejauh diizinkan kontrak.
 
-Rujukan kode tersedia di [definisi rubrik dan kontrak](../src/lib/assessment/html-rubrics.ts), [bank H01](../src/lib/assessment/h01-tasks.ts), [pembentukan latihan](../src/lib/assessment/html-exercises.ts) dan [panduan penilaian saat ini](html-kc-assessment.md).
+Rujukan kode tersedia di [definisi rubrik dan kontrak](../src/lib/assessment/html-rubrics.ts), [bank H01](../src/lib/assessment/h01-tasks.ts), bank [H02](../src/lib/assessment/h02-tasks.ts), [H03](../src/lib/assessment/h03-tasks.ts), [H04](../src/lib/assessment/h04-tasks.ts) dan [H05](../src/lib/assessment/h05-tasks.ts), [pembentukan latihan](../src/lib/assessment/html-exercises.ts) dan [panduan penilaian saat ini](html-kc-assessment.md).
 
 ## 3. Rubrik tiga komponen
 
-Rubrik ini berlaku untuk jawaban berupa kode. Pada soal analisis H01, empat keputusan C1–C4 masing-masing bernilai 25 poin. Server menilai keempat pilihan. Pengiriman yang belum lengkap ditolak. Hanya empat jawaban benar tanpa solusi lengkap yang memberi observasi BKT positif pada percobaan pertama. Efisiensi dan kualitas penulisan tidak diukur untuk analisis.
+Rubrik ini berlaku untuk jawaban berupa kode. Pada soal analisis, setiap pertanyaan mewakili satu indikator kebenaran. H01, H04 dan H05 memiliki empat pertanyaan masing-masing 25 poin. H02 dan H03 memiliki tiga pertanyaan dengan nilai yang sama. Server menilai setiap pilihan. Pengiriman yang belum lengkap ditolak. Observasi BKT positif memerlukan semua jawaban benar pada percobaan pertama tanpa solusi lengkap. Efisiensi dan kualitas penulisan tidak diukur untuk analisis.
 
 ### Bobot awal untuk seluruh KC
 
@@ -221,7 +221,7 @@ Gunakan riwayat sejak awal sesi latihan yang sama, termasuk soal terbaru. Keluar
 
 Contoh tiga observasi pada H05 dengan hasil `[1, 0, 1]`, durasi `[60, 120, 90]` detik dan median masing-masing `[60, 60, 90]` memberi `error_rate = 1/3` dan `avg_time_rel = (0,5 + 2/3 + 0,5) / 3 ≈ 0,556`. Jangan mengisi durasi yang hilang dengan nol.
 
-ID, nama, email, kode mentah, kelompok eksperimen, nilai posttest dan kolom `next_*` tidak masuk perhitungan jarak. [Generator H01](../scripts/h01-simulation.ts) memakai 13 fitur termasuk rubrik, petunjuk dan durasi yang dibagi 1.200 detik. Pisahkan format simulasi itu dari vektor tujuh fitur lintas KC.
+ID, nama, email, kode mentah, kelompok eksperimen, nilai posttest dan kolom `next_*` tidak masuk perhitungan jarak. [Generator H01](../scripts/h01-simulation.ts) memakai 13 fitur termasuk rubrik, petunjuk dan durasi yang dibagi 1.200 detik. Pisahkan format simulasi itu dari vektor tujuh fitur lintas KC. [Data H02–H05](knn-html-simulasi.md) sudah memakai tujuh fitur di atas, dan [skrip pembandingnya](../scripts/practice-knn.ts) mengikuti aturan bagian 5.3 serta 6.
 
 ### 5.3 Referensi, jarak dan pemilihan k
 
@@ -274,7 +274,7 @@ Gunakan transaksi untuk perubahan yang saling bergantung. Pertahankan keunikan o
 
 | Uji penerimaan | Hasil yang diharapkan |
 |---|---|
-| Solusi, kode awal dan kode kosong seluruh 30 soal | 100, 0 dan 0 dengan bobot awal |
+| Solusi, kode awal dan kode kosong seluruh 90 soal | 100, 0 dan 0 dengan bobot awal |
 | Salah hubungan label saja | H05 tetap 100. H02 soal 2 menargetkan 90 sesuai usulan pencegahan penalti ganda. |
 | Salah lalu benar pada ID sama | Satu observasi 0, satu transisi, kedua hasil pengiriman tetap tersedia |
 | Dua pengiriman valid bersamaan pada ID sama | Hanya pengiriman pertama yang diterima dalam transaksi menghasilkan observasi dan transisi |

@@ -1,27 +1,8 @@
-import type { HtmlTaskContract } from "./html-rubrics";
-import type { AnalysisPrompt, CodeAssessment, IndicatorAssessment } from "../types";
+import { analysisTask } from "./analysis";
 
-type Question = AnalysisPrompt["questions"][number] & {answer:"A"|"B"|"C"; explanation:string};
-type Analysis = {
-  title:string; difficulty:0.3|0.5|0.7; snippet:string; hints:[string,string];
-  questions:[Question,Question,Question,Question];
-};
-
-// One decision per H01 indicator. Store the four letters in the existing draft answer slot.
-function analysisTask({title,difficulty,snippet,hints,questions}:Analysis):HtmlTaskContract {
-  const key=questions.map(q=>q.answer).join("");
-  return {
-    kc_id:"H01",kind:"analysis",activity_type:"analysis",title,difficulty,hints,
-    instructions:"Baca kode sumber tanpa mengubahnya. Pilih satu jawaban untuk setiap pertanyaan. Setiap jawaban benar bernilai 25 poin. Jawab keempatnya dengan benar untuk lulus.",
-    starter_code:{html:"",css:"",js:""},solution:{html:key,css:"",js:""},expected:{},
-    analysis:{snippet,questions:questions.map(({prompt,options})=>({prompt,options}))},
-    explanations:questions.map(q=>q.explanation),
-    tests:questions.map((q,i)=>[q.prompt,`sourceFacts.analysisAnswer[${i}] === "${q.answer}"`]),
-  };
-}
-
+// One decision per H01 indicator.
 export const analysisTasks=[
-  analysisTask({
+  analysisTask("H01",{
     title:"Baca halaman kartu anggota",difficulty:0.3,
     snippet:`<!doctype html>
 <html lang="id">
@@ -41,7 +22,7 @@ export const analysisTasks=[
       {prompt:"Teks apa yang dibaca pengunjung di dalam halaman?",options:["Kartu Anggota","Ambil kartu di loket.","Kedua teks sekaligus"],answer:"B",explanation:"Paragraf di body berisi petunjuk pengambilan kartu."},
     ],
   }),
-  analysisTask({
+  analysisTask("H01",{
     title:"Telusuri halaman daftar tunggu",difficulty:0.5,
     snippet:`<html lang="id">
   <head>
@@ -61,7 +42,7 @@ export const analysisTasks=[
       {prompt:"Agar instruksi petugas berada di dalam konten, ke mana paragraf dipindahkan?",options:["Sebelum </body>, setelah h1","Setelah </html>","Sebelum <body>"],answer:"A",explanation:"Di kode asli, paragraf berada setelah penutup body."},
     ],
   }),
-  analysisTask({
+  analysisTask("H01",{
     title:"Audit gabungan halaman rak baru",difficulty:0.7,
     snippet:`<!doctype html>
 <html lang="id">
@@ -86,14 +67,3 @@ export const analysisTasks=[
     ],
   }),
 ];
-
-export function gradeAnalysis(task:HtmlTaskContract,answer:string):CodeAssessment {
-  const indicators=task.analysis!.questions.map(({prompt},i):IndicatorAssessment=>{
-    const passed=/^[ABC]{4}$/.test(answer)&&answer[i]===task.solution.html[i];
-    const description=task.explanations![i];
-    return {id:"C"+(i+1),title:prompt,description,score:passed?1:0,checks:[{key:"analysis_"+(i+1),description,passed}]};
-  });
-  const total=indicators.reduce((sum,item)=>sum+25*item.score,0);
-  return {kc_id:"H01",source:"server-static-analysis",version:"h01-analysis-v1",criteria_version:"h01-analysis-v1",total,
-    components:[{key:"correctness",label:"Ketepatan analisis",weight:100,score:total/100,points:total,indicators}]};
-}

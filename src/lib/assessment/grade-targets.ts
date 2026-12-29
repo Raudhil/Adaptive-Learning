@@ -8,36 +8,49 @@ const where = (n?: Node) => n ? " (baris " + n.sourceCodeLocation!.startLine + "
 const amount = (name: string, expected: number, found: number) =>
   name + " perlu " + expected + ", ditemukan " + found + ".";
 const distinct = (values: string[]) => new Set(values).size === values.length;
+const numbers = ["nol","satu","dua","tiga","empat","lima","enam"];
 
 function landmarks({source:s, expected:e, add}: Context) {
-  const catalog = !!e.sections;
-  const parts = e.sections ?? [{id:"",title:e.sectionTitle!}];
+  const framed = !e.sections || !!e.page;
+  const parts: NonNullable<HtmlExpected["sections"]> = e.sections ?? [{title:e.sectionTitle!}];
+  const cards = parts.flatMap(p=>p.cards ?? []).length;
   const main = s.find("main")[0], nav = s.find("nav")[0], header = s.find("header")[0];
-  const counts = {main:1, nav:1, h1:1, section:parts.length, h2:parts.length, ...(!catalog ? {header:1,footer:1} : {})};
+  const counts = {main:1, nav:1, h1:1, section:parts.length, h2:parts.length, ...(framed ? {header:1,footer:1} : {}),
+    ...(cards ? {article:cards,h3:cards} : {})};
   for (const [tag,count] of Object.entries(counts)) {
     const found = s.count(tag), description = amount("<"+tag+">",count,found);
     add("E1",description,found===count);
-    if (tag!=="h1" && tag!=="h2") add("C1",description,found===count && s.find(tag).length===count);
+    if (!/^h\d$/.test(tag)) add("C1",description,found===count && s.find(tag).length===count);
   }
-  if (!catalog) {
+  if (framed) {
     add("C1","Letakkan <nav> di dalam <header>.",!!header && ancestor(nav,"header")===header);
     const footer = s.find("footer")[0];
+    if (e.page) add("C1","Urutkan <header>, <main>, lalu <footer>.",!!header && !!main && !!footer &&
+      position(header)<position(main) && position(main)<position(footer));
     add("C1","Gunakan header dan footer halaman di luar main.",!!header && !!footer && !!main &&
       !ancestor(header,"main") && !ancestor(footer,"main") && !ancestor(main,"header") && !ancestor(main,"footer"));
   }
-  const title = children(main,"h1")[0];
-  add("C2","Letakkan satu <h1> “"+e.title+"” langsung di dalam main.",s.count("h1")===1 && text(title)===e.title);
-  const sections = s.find("section");
-  let complete = !!main && filled(nav,"aria-label") && !!text(title) && (catalog || (!!header && !!s.count("footer")));
-  for (const part of parts) {
-    const section = sections.find(n=>ancestor(n,"main")===main && (!part.id || attr(n,"id")===part.id));
-    const label = part.id ? "section#"+part.id : "section";
-    add("C1","Letakkan "+label+" di dalam main dengan identitas unik.",!!main && !!section && (!part.id || s.byId(part.id).length===1));
+  const title = children(e.page ? header : main,"h1")[0];
+  add("C2","Letakkan satu <h1> “"+e.title+"” langsung di dalam "+(e.page ? "header" : "main")+".",s.count("h1")===1 && text(title)===e.title);
+  const sections = s.find("section").filter(n=>ancestor(n,"main")===main);
+  let complete = !!main && filled(nav,"aria-label") && !!text(title) && (!framed || (!!header && !!s.count("footer")));
+  for (const [i,part] of parts.entries()) {
+    const section = part.id ? sections.find(n=>attr(n,"id")===part.id) : sections[i];
+    const label = part.id ? "section#"+part.id : parts.length>1 ? "section ke-"+(i+1) : "section";
+    add("C1","Letakkan "+label+" di dalam main"+(e.page ? "." : " dengan identitas unik."),!!main && !!section && (!part.id || s.byId(part.id).length===1));
     if (part.id) add("Q1","Cantumkan id untuk bagian "+part.title+".",filled(section,"id"));
     const h2 = children(section,"h2");
     add("C2","Gunakan satu <h2> “"+part.title+"” di "+label+" setelah h1.",!!title && h2.length===1 &&
       text(h2[0])===part.title && position(title)<position(h2[0]));
     complete &&= !!section && !!text(h2[0]);
+    const articles = s.find("article").filter(n=>section && ancestor(n,"section")===section);
+    for (const [j,name] of (part.cards ?? []).entries()) {
+      const h3 = children(articles[j],"h3"), card = "kartu “"+name+"”";
+      add("C1","Bungkus "+card+" dengan <article> di bagian “"+part.title+"”.",!!articles[j]);
+      add("C2","Gunakan satu <h3> untuk "+card+" setelah h2 bagiannya.",!!h2[0] && h3.length===1 &&
+        text(h3[0])===name && position(h2[0])<position(h3[0]));
+      complete &&= !!text(h3[0]);
+    }
   }
   if (s.count("h2")>parts.length) add("C2","Hapus heading h2 tambahan di luar bagian yang diminta.",false);
   add("C3","Beri nav nama aksesibel “"+e.navName+"” melalui aria-label.",!!nav && attr(nav,"aria-label")===e.navName);
@@ -45,8 +58,12 @@ function landmarks({source:s, expected:e, add}: Context) {
   return {evidence:!!title || !!attr(nav,"aria-label") || !!(header && ancestor(nav,"header")===header), complete};
 }
 
+// "Username:" and "Username" are the same visible name.
+const caption = (n?: Node) => text(n).replace(/\s+/g," ").replace(/\s*[:*]+$/,"");
+
 function labels({source:s,expected:e,add}: Context) {
-  const labels = s.find("label"), names = e.controlNames!, inputs = s.find("input");
+  const labels = s.find("label"), names = e.controlNames!, inputs = s.find("input"), exact = e.labelTexts;
+  const helps = e.helps ?? (e.helpId ? [{control:e.helpControl!,id:e.helpId}] : []);
   const controls = names.map(name=>inputs.find(n=>attr(n,"id")===name) ?? inputs.find(n=>attr(n,"name")===name));
   const connected = new Set<Node>();
   const wrapped = new Map<Node,Node[]>();
@@ -67,24 +84,31 @@ function labels({source:s,expected:e,add}: Context) {
     const label = matches.find(l=>!!text(l));
     const unique = !!control && controls.filter(n=>n===control).length===1 && (id===undefined || (!!id && s.byId(id).length===1));
     if (label && unique) connected.add(label);
-    add("C1","Sediakan teks pada label ke-"+(index+1)+".",!!text(labels[index]));
-    add("C2","Hubungkan satu label ke "+name+" melalui for/id unik atau pembungkus satu input.",unique && matches.length===1 && !!label);
+    if (exact) add("C1","Sediakan satu label berteks “"+exact[index]+"”.",labels.filter(l=>caption(l)===exact[index]).length===1);
+    else add("C1","Sediakan teks pada label ke-"+(index+1)+".",!!text(labels[index]));
+    add("C2","Hubungkan "+(exact ? "label “"+exact[index]+"”" : "satu label")+" ke "+name+" melalui for/id unik atau pembungkus satu input.",
+      unique && matches.length===1 && !!label && (!exact || caption(label)===exact[index]));
     add("E1","Gunakan satu label berteks dan satu kontrol unik untuk "+name+".",matches.length===1 && unique && !!label);
     add("Q1","Lengkapi for/id atau bungkus input "+name+" dengan label.",!!label && (!has(label,"for") || (!!id && filled(label,"for"))));
   }
-  const help = s.byId(e.helpId!), button = s.find("button")[0];
-  const control = controls[names.indexOf(e.helpControl!)];
-  const described = attr(control,"aria-describedby")?.trim().split(/\s+/).filter(Boolean) ?? [];
-  add("C3","Sediakan satu teks bantuan dengan id "+e.helpId+".",help.length===1 && !!text(help[0]));
-  add("C3","Hubungkan "+e.helpControl+" ke #"+e.helpId+" melalui aria-describedby.",described.includes(e.helpId!));
-  add("C3","Tulis aksi pada tombol dengan minimal lima karakter.",text(button).length>=5 && /\p{L}/u.test(text(button)));
-  add("Q1","Tulis nilai aria-describedby pada "+e.helpControl+".",filled(control,"aria-describedby"));
-  add("E1",amount("Label untuk dua input",names.length,labels.length),labels.length===names.length);
+  const button = s.find("button")[0];
+  const references = helps.map(({control,id})=>{
+    const help = s.byId(id);
+    const described = attr(controls[names.indexOf(control)],"aria-describedby")?.trim().split(/\s+/).filter(Boolean) ?? [];
+    add("C3","Sediakan satu teks bantuan dengan id "+id+".",help.length===1 && !!text(help[0]));
+    add("C3","Hubungkan "+control+" ke #"+id+" melalui aria-describedby.",described.includes(id));
+    return {control,id,help,described};
+  });
+  if (e.buttonText) add("C3","Beri teks “"+e.buttonText+"” pada tombol.",caption(button)===e.buttonText);
+  else add("C3","Tulis aksi pada tombol dengan minimal lima karakter.",text(button).length>=5 && /\p{L}/u.test(text(button)));
+  for (const {control} of references) add("Q1","Tulis nilai aria-describedby pada "+control+".",filled(controls[names.indexOf(control)],"aria-describedby"));
+  add("E1",amount("Label untuk "+(numbers[names.length] ?? names.length)+" input",names.length,labels.length),labels.length===names.length);
   if (inputs.length!==names.length) add("E1",amount("Input yang perlu diberi label",names.length,inputs.length),false);
-  add("E1","Gunakan satu id bantuan dan hindari pengulangan referensi bantuan.",help.length===1 && described.includes(e.helpId!) && distinct(described));
+  for (const {id,help,described} of references) add("E1","Gunakan satu id bantuan"+(helps.length>1 ? " "+id : "")+" dan hindari pengulangan referensi bantuan.",
+    help.length===1 && described.includes(id) && distinct(described));
   if (s.count("button")>1) add("E1","Hapus tombol tambahan.",false);
-  return {evidence:connected.size>0 || !!text(button) || !!described.length,
-    complete:connected.size===names.length && !!text(button) && !!described.length && !!text(help[0])};
+  return {evidence:connected.size>0 || !!text(button) || references.some(r=>!!r.described.length),
+    complete:connected.size===names.length && !!text(button) && references.every(r=>!!r.described.length && !!text(r.help[0]))};
 }
 
 function links({source:s,expected:e,add}: Context) {
@@ -98,7 +122,7 @@ function links({source:s,expected:e,add}: Context) {
   const count = s.count("a");
   add("E1",amount("Tautan",expected.length,count),count===expected.length);
   if (anchors.some(a=>!text(a) || !href(a))) add("E1","Lengkapi teks dan href setiap tautan, atau hapus tautan kosong.",false);
-  if (count>expected.length) add("C1","Hapus tautan tambahan. Tugas ini meminta dua tautan.",false);
+  if (count>expected.length) add("C1","Hapus tautan tambahan. Tugas ini meminta "+(numbers[expected.length] ?? expected.length)+" tautan.",false);
   for (const [label,path] of expected) {
     const matches = anchors.filter(a=>text(a)===label);
     const a = matches[0], pathValue = a ? href(a) : "";
@@ -106,7 +130,8 @@ function links({source:s,expected:e,add}: Context) {
     const portable = !!pathValue && !/^[/?#]|[:\\\u0000-\u001f]/.test(pathValue);
     add("C1",amount("Tautan berteks “"+label+"”",1,matches.length),matches.length===1);
     add("C2","Isi href “"+label+"” dengan path relatif tanpa protokol, garis miring awal, atau backslash."+where(a),portable);
-    add("C3","Arahkan “"+label+"” ke "+path+" dari halaman ini."+where(a),!!pathValue && actual===target);
+    const goal = e.showRoot ? new URL(target).pathname.slice(1) : path+" dari halaman ini";
+    add("C3","Arahkan “"+label+"” ke "+goal+"."+where(a),!!pathValue && actual===target);
     add("E1","Gunakan satu tautan “"+label+"” dengan tujuan yang tidak berulang.",matches.length===1 && !!pathValue &&
       paths.filter(p=>p===actual).length===1);
     add("Q1","Isi atribut href untuk tautan “"+label+"”.",!!pathValue);
@@ -204,17 +229,18 @@ function form({source:s,expected:e,add}: Context) {
     const usable = !!n && n.tagName===f.tag && enabled(n) && !has(n,"multiple");
     if (n && n.tagName===f.tag) present++;
     add("C2","Sediakan satu <"+f.tag+"> bernama "+f.name+" pada form yang diminta.",named.length===1 && n?.tagName===f.tag);
-    add("C2","Pastikan "+label+" dapat diisi dan tidak dinonaktifkan.",usable);
+    add("C2","Pastikan "+label+(f.type==="hidden" ? " ikut terkirim" : " dapat diisi")+" dan tidak dinonaktifkan.",usable);
     if (f.type) add("C2","Gunakan tipe "+f.type+" untuk "+label+".",n?.tagName==="input" && (attr(n,"type")??"text").toLowerCase()===f.type);
     add("E1",amount("Kontrol bernama "+f.name,1,named.length),named.length===1);
     if (named.length && !n) add("E1","Hubungkan "+f.name+" dengan form yang diminta.",false);
     add("Q1","Tulis name untuk "+f.name+".",!!n);
     const required = attr(n,"required")?.toLowerCase();
-    add("C3","Aktifkan required pada "+label+" dengan atribut boolean yang valid.",usable && (required==="" || required==="required"));
+    if (f.constraints.required) add("C3","Aktifkan required pada "+label+" dengan atribut boolean yang valid.",usable && (required==="" || required==="required"));
+    else if (f.optional) add("C3","Biarkan "+label+" boleh kosong tanpa required.",usable && required===undefined);
     for (const [key,value] of Object.entries(f.constraints)) {
       if (value===true) continue;
       const raw = attr(n,key)??"";
-      const numeric = key==="maxlength" ? /^\d+$/.test(raw) : /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw);
+      const numeric = /length$/.test(key) ? /^\d+$/.test(raw) : /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw);
       add("C4","Tetapkan "+key+"="+value+" pada "+label+". "+(raw?"Nilai saat ini “"+raw.slice(0,30)+"”.":"Nilai belum diisi."),
         n?.tagName===f.tag && numeric && Number(raw)===Number(value));
     }
@@ -240,14 +266,14 @@ function form({source:s,expected:e,add}: Context) {
 }
 
 export function gradeTargets(task: HtmlTaskContract, source: TargetSource, add: Check, native: boolean) {
-  if (task.kind==="document" || task.kind==="analysis") throw Error("Gunakan evaluator H01.");
+  if (task.kind==="document" || task.kind==="analysis") throw Error("Gunakan evaluator lain untuk dokumen dan analisis.");
   const evaluate = {landmarks, hierarchy:landmarks, labels, links, table, form}[task.kind];
   const {evidence,complete} = evaluate({source,expected:task.expected,add});
   source.structure(add);
   if (!native || source.scripted) add("C1","Hapus JavaScript dan atribut event dari jawaban HTML.",false);
   const scope = {
     landmarks:"landmark dan heading",hierarchy:"bagian katalog dan heading",labels:"label, bantuan, dan tombol",
-    links:"kedua tautan dengan teks dan href",table:"caption, header, dan seluruh sel tabel",form:"kontrol, pilihan, dan tombol yang diminta",
+    links:(task.expected.links?.length===2 ? "kedua" : "seluruh")+" tautan dengan teks dan href",table:"caption, header, dan seluruh sel tabel",form:"kontrol, pilihan, dan tombol yang diminta",
   }[task.kind];
   if (evidence) source.wrappers(add);
   if (!complete) {

@@ -15,7 +15,7 @@ export function AnalysisPanel({analysis,answer,disabled,onChange}:Props) {
       <pre><code>{analysis.snippet}</code></pre>
     </section>
     <section className="card">
-      <h2>Analisis dokumen</h2>
+      <h2>Analisis kode</h2>
       {analysis.questions.map((question,i)=>
         <fieldset key={i} disabled={disabled}>
           <legend>{i+1}. {question.prompt}</legend>

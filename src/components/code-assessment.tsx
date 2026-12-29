@@ -9,7 +9,7 @@ export function HtmlRubricGuide({kcId,weights}:{kcId:string;weights:RubricWeight
  const components=getHtmlComponents(kcId).map(c=>({...c,weight:weights[c.key]}));
  return <section className="rubric-guide kc-rubric" aria-labelledby={`rubric-heading-${kcId}`}>
   <h3 id={`rubric-heading-${kcId}`}>Rubrik {kcId}</h3>
-  {kcId==="H01"&&<p>Analisis kode menggunakan empat pertanyaan, masing-masing 25 poin. Bobot di bawah berlaku untuk latihan menulis atau menyunting HTML.</p>}
+  <p>Analisis kode menggunakan {components[0].indicators.length===4?"empat pertanyaan, masing-masing 25 poin":"tiga pertanyaan dengan nilai yang sama"}. Bobot di bawah berlaku untuk latihan menulis atau menyunting HTML.</p>
   <p><strong>Kemampuan yang diukur:</strong> {definition.ability}</p>
   <p className="muted"><strong>Batas penilaian:</strong> {definition.boundary}</p>
   <p className="muted"><strong>Prasyarat:</strong> {definition.prerequisites.length?definition.prerequisites.join(", "):"Tidak ada prasyarat KC HTML."} Bagian pendukung yang disediakan dalam kode awal tidak diberi skor KC tersendiri.</p>
@@ -25,8 +25,10 @@ export function H05RubricGuide({weights}:{weights:RubricWeights}) {
  return <HtmlRubricGuide kcId="H05" weights={weights}/>;
 }
 
+const isAnalysis=(assessment:CodeAssessment)=>!!assessment.criteria_version?.endsWith("-analysis-v1");
+
 export function SourceResult({assessment}:{assessment?:CodeAssessment|null}) {
- if(!assessment || assessment.kc_id==="H01")return null;
+ if(!assessment || assessment.kc_id==="H01" || isAnalysis(assessment))return null;
  const correctness=assessment.components.find(c=>c.key==="correctness");
  if(!correctness)return null;
  const missed=correctness.indicators.filter(i=>i.score!==1).map(i=>i.id);
@@ -40,9 +42,9 @@ export function SourceResult({assessment}:{assessment?:CodeAssessment|null}) {
 
 export function AssessmentBreakdown({assessment}:{assessment:CodeAssessment|null|undefined}) {
  if(!assessment)return null;
- if(assessment.criteria_version==="h01-analysis-v1")return <div className="code-assessment">
-  <h3>Nilai evaluasi H01: {assessment.total} / 100</h3>
-  <p>Setiap jawaban benar bernilai 25 poin.</p>
+ if(isAnalysis(assessment))return <div className="code-assessment">
+  <h3>Nilai evaluasi {assessment.kc_id}: {number(assessment.total)} / 100</h3>
+  <p>{assessment.components[0].indicators.length===4?"Setiap jawaban benar bernilai 25 poin.":"Ketiga jawaban memiliki nilai yang sama."}</p>
   {assessment.components[0].indicators.map((item,i)=><p key={item.id}>
    <strong>{i+1}. {item.score?"Benar":"Belum tepat"}</strong> · {item.description}
   </p>)}

@@ -19,7 +19,7 @@ Jika admin telah mengatur referensi, aplikasi memakai baris yang memenuhi syarat
 
 ## Data pretest
 
-Instrumen `simpus-html-mcq-v1` berisi lima pertanyaan HTML yang sudah ada. Pengembangan bank latihan hanya mencakup H01. Setiap profil memiliki empat fitur pretest dalam urutan berikut.
+Instrumen `simpus-html-mcq-v1` berisi lima pertanyaan HTML yang sudah ada. Paket ini hanya memuat latihan H01. Riwayat H02–H05 untuk mahasiswa yang sama tersedia di [paket H02–H05](knn-html-simulasi.md). Setiap profil memiliki empat fitur pretest dalam urutan berikut.
 
 | Kolom | Arti |
 |---|---|
@@ -65,6 +65,6 @@ Untuk 15 soal lain, generator mengubah contoh HTML, lalu menjalankan evaluator H
 
 Contoh terpisah ini memakai kondisi tepat setelah sebuah jawaban dinilai. Pilih mahasiswa lain pada soal yang sama dari kelompok train. Hitung jarak Euclidean memakai daftar `practiceFeatures` di `ringkasan.json`. Semua fitur berada pada rentang 0–1 dan diberi bobot sama untuk demonstrasi. Jangan gunakan identitas, label simulasi, kode jawaban, `variant_id` maupun kolom `next_*` sebagai fitur kemiripan.
 
-Setelah mendapatkan tetangga, lihat `next_exercise_id` dan `next_observed_correct` untuk mengetahui soal yang mereka kerjakan berikutnya beserta hasilnya. Hubungan ini belum membuktikan bahwa soal tertentu menyebabkan kemajuan. Contoh hanya mencakup penguasaan H01, tanpa profil penguasaan KC lain. Rekomendasi aplikasi selama latihan tidak berubah.
+Setelah mendapatkan tetangga, lihat `next_exercise_id` dan `next_observed_correct` untuk mengetahui soal yang mereka kerjakan berikutnya beserta hasilnya. Hubungan ini belum membuktikan bahwa soal tertentu menyebabkan kemajuan. Contoh hanya mencakup penguasaan H01, tanpa profil penguasaan KC lain. Untuk KNN latihan dengan profil lima KC, gunakan [paket H02–H05](knn-html-simulasi.md), yang juga memuat referensi H01. Rekomendasi aplikasi selama latihan tidak berubah.
 
 Kelompok train memuat 8.000 mahasiswa, validation 1.000, dan test 1.000. Gunakan pemisahan per mahasiswa saat menguji metode agar riwayat mahasiswa yang sama tidak muncul di data latih dan data uji.

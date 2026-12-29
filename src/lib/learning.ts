@@ -10,6 +10,7 @@ import { effectiveTraining } from "./pilot";
 import { HttpError } from "./auth";
 import type { Code, TestResult, ModelConfig } from "./types";
 import { H01_SIMULATION_PREFIX, ACTIVE_MODULES, PRETEST_MODULES, CURRICULUM_VERSION } from "./curriculum";
+import { isAnswered } from "./assessment/analysis";
 import { gradeHtml } from "./assessment/grade-html";
 import { isHtmlKC } from "./assessment/html-rubrics";
 import { getRubricConfig } from "./assessment/rubric-config";
@@ -132,7 +133,7 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
   if(exercise.tests.length<2)throw new HttpError(409,"Instrumen otomatis belum memiliki beberapa test case yang valid.");
   const recommendation=await requireAssignment(userId,exercise.id,tx,input.recommendation_id);
   const ids=input.tests_result.map(t=>t.id);
-  if(exercise.analysis && (!/^[ABC]{4}$/.test(input.code.html)||input.code.css||input.code.js))
+  if(exercise.analysis && (!isAnswered(exercise.analysis.questions,input.code.html)||input.code.css||input.code.js))
     throw new HttpError(400,"Pilih satu jawaban untuk setiap pertanyaan analisis.");
   if (!exercise.analysis && (new Set(ids).size!==exercise.tests.length || ids.length!==exercise.tests.length || exercise.tests.some(t=>!ids.includes(t.id)))) throw new HttpError(400,"Hasil tes tidak sesuai latihan.");
   const {rows:drafts}=await tx.query("SELECT * FROM drafts WHERE user_id=$1 AND exercise_id=$2",[userId,exercise.id]);

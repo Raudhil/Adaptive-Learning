@@ -12,19 +12,19 @@ Implementasi lokal SRS draf 0.1 (22 Oktober 2026). Next.js App Router + TypeScri
 
 ## Cakupan aktif HTML (24 Desember 2026)
 
-Bank H01 memuat 18 latihan dengan enam jenis aktivitas pada setiap tingkat kesulitan. H02–H05 masing-masing tetap tiga latihan. Lihat [daftar soal dan ketentuan penilaian](docs/html-kc-assessment.md).
+Setiap KC memuat 18 latihan, yaitu enam jenis aktivitas pada tiga tingkat kesulitan. Lihat [daftar soal dan ketentuan penilaian](docs/html-kc-assessment.md).
 
-Gunakan `npm run data:h01` untuk menghasilkan 10.000 profil pretest, 180.000 pengerjaan dan contoh pencarian tetangga di `output/knn-h01-simulasi/`. [Panduan data sintetis](docs/knn-h01-simulasi.md) menjelaskan penggunaan dan batasannya. Data simulasi terpisah dari model aktif dan peserta pilot.
+Gunakan `npm run data:h01` untuk menghasilkan 10.000 profil pretest, 180.000 pengerjaan dan contoh pencarian tetangga di `output/knn-h01-simulasi/`. [Panduan data sintetis](docs/knn-h01-simulasi.md) menjelaskan penggunaan dan batasannya. Gunakan `npm run data:html` untuk membuat riwayat H02–H05 bagi mahasiswa yang sama, lembar tinjauan soal dan referensi KNN latihan di `output/knn-html-simulasi/`. Lihat [panduan data H02–H05](docs/knn-html-simulasi.md). Data simulasi terpisah dari model aktif dan peserta pilot.
 
-Jalur belajar sementara hanya **H01-H05**: 5 KC HTML, 10 materi dan 30 latihan bawaan. Modul lain dinonaktifkan dari katalog, akses latihan, rekomendasi, penguasaan aktif, dan pretest. Data dan riwayatnya tetap disimpan. Konfigurasi cakupan berada di `src/lib/curriculum.ts`; Pola evaluasi H05 sudah diperluas ke H01-H04. KC pertama tetap mengikuti penguasaan dan kesiapan mahasiswa. Mulai ulang server yang masih berjalan agar view asesmen menggunakan versi HTML. Jika cakupan diperluas lagi, beri instrumen versi baru dan sesuaikan view `current_pretests`; jangan mencampur data latih antarversi.
+Jalur belajar sementara hanya **H01-H05**: 5 KC HTML, 10 materi dan 90 latihan bawaan (18 per KC). Modul lain dinonaktifkan dari katalog, akses latihan, rekomendasi, penguasaan aktif, dan pretest. Data dan riwayatnya tetap disimpan. Konfigurasi cakupan berada di `src/lib/curriculum.ts`; Pola evaluasi H05 sudah diperluas ke H01-H04. KC pertama tetap mengikuti penguasaan dan kesiapan mahasiswa. Mulai ulang server yang masih berjalan agar view asesmen menggunakan versi HTML. Jika cakupan diperluas lagi, beri instrumen versi baru dan sesuaikan view `current_pretests`; jangan mencampur data latih antarversi.
 
 Pretest versi `simpus-html-mcq-v1` memakai 5 MCQ HTML yang sudah tersedia (satu per KC) dan 4 fitur KNN: skor HTML, waktu HTML, pengalaman, nilai prasyarat. Ini instrumen pengembangan yang belum divalidasi ahli; bukan instrumen penelitian final. Data latih versi 8/10 fitur tidak dipakai untuk instrumen ini. Jika referensi belum cukup, skor sementara tetap tersimpan. Kelas adaptif menunggu referensi KNN yang cukup sebelum membuka soal. Asesmen lama tetap tersedia di `/history`. Pretest HTML yang baru tidak menimpa penguasaan HTML atau riwayat percobaan yang sudah ada.
 
-Katalog lengkap tetap tersimpan: 25 KC, 50 materi, dan 90 latihan versi aktif sesuai sumber dosen di `KC/`. `db:seed` tetap memasang katalog lengkap secara aditif; penyaringan cakupan dilakukan pada aplikasi. H01 memeriksa sumber asli, bukan metadata wrapper preview.
+Katalog lengkap tetap tersimpan: 25 KC, 50 materi, dan 150 latihan versi aktif sesuai sumber dosen di `KC/`. `db:seed` tetap memasang katalog lengkap secara aditif; penyaringan cakupan dilakukan pada aplikasi. H01 memeriksa sumber asli, bukan metadata wrapper preview.
 
 ### Rubrik evaluasi H01-H05: 60:20:20
 
-Sebanyak 27 latihan penulisan dan penyuntingan HTML memakai bobot awal **correctness 60%, efisiensi 20%, kualitas kode 20%**, dengan skor indikator **1 / 0,5 / 0**. Skor komponen adalah rata-rata indikator; nilai akhir = `60 × rata-rata C + 20 × rata-rata E + 20 × rata-rata Q`. Nilai dibulatkan sesudah kontribusi dijumlahkan.
+Sebanyak 75 latihan penulisan dan penyuntingan HTML memakai bobot awal **correctness 60%, efisiensi 20%, kualitas kode 20%**, dengan skor indikator **1 / 0,5 / 0**. Skor komponen adalah rata-rata indikator; nilai akhir = `60 × rata-rata C + 20 × rata-rata E + 20 × rata-rata Q`. Nilai dibulatkan sesudah kontribusi dijumlahkan.
 
 | KC | Target correctness | Prasyarat |
 |---|---|---|
@@ -36,7 +36,9 @@ Sebanyak 27 latihan penulisan dan penyuntingan HTML memakai bobot awal **correct
 
 Setiap soal memiliki satu KC utama. Label dinilai pada H02 dan disediakan sebagai pendukung H05. Heading/pembungkus navigasi bukan indikator H03; widget isi body bukan indikator H01. Efisiensi dan kualitas kode diperiksa pada bagian target: pengulangan, metadata/wrapper seperlunya, penulisan atribut dan format/indentasi. Efisiensi bukan runtime atau waktu pengerjaan. Kode awal tanpa upaya pada target mendapat 0. Penilaian tidak menjalankan PHP.
 
-H01 menggunakan [15 soal dokumen](src/lib/assessment/h01-tasks.ts) dengan ID `simpus-h01-1-v3` sampai `simpus-h01-15-v3` dan indikator `h01-criteria-v4`. [Tiga soal analisis](src/lib/assessment/h01-analysis.ts) nomor 16–18 memakai rubrik `h01-analysis-v1` dengan empat pertanyaan masing-masing 25 poin. H02–H05 tetap menggunakan latihan v2 dan indikator v3. Definisi rubrik berada di `src/lib/assessment/html-rubrics.ts` dan evaluator di `grade-html.ts`. Setiap soal yang dinilai otomatis memerlukan kontrak yang sesuai.
+H01 menggunakan [15 soal dokumen](src/lib/assessment/h01-tasks.ts) dengan ID `simpus-h01-1-v3` sampai `simpus-h01-15-v3` dan indikator `h01-criteria-v4`. [Tiga soal analisis](src/lib/assessment/h01-analysis.ts) nomor 16–18 memakai rubrik `h01-analysis-v1` dengan empat pertanyaan masing-masing 25 poin.
+
+[H02](src/lib/assessment/h02-tasks.ts), [H03](src/lib/assessment/h03-tasks.ts), [H04](src/lib/assessment/h04-tasks.ts) dan [H05](src/lib/assessment/h05-tasks.ts) memakai susunan yang sama: 15 soal menulis atau menyunting HTML dan 3 soal analisis, dengan ID v2, indikator v3 dan rubrik analisis tersendiri. H02 dan H03 memiliki tiga pertanyaan analisis, H04 dan H05 empat. Definisi rubrik berada di `src/lib/assessment/html-rubrics.ts` dan evaluator di `grade-html.ts`. Setiap soal yang dinilai otomatis memerlukan kontrak yang sesuai.
 
 H01 memeriksa pasangan tag pada kode asli, termasuk pembuka dan penutup berlebih yang diabaikan browser. Tanpa deklarasi charset di head, E2 bernilai 0. Q1 memeriksa nilai atribut kerangka serta metadata yang diminta. Hasil menampilkan perhitungan dan jumlah tag yang perlu diperbaiki. Perubahan berlaku pada pengiriman baru dan mempertahankan bobot dosen serta nilai lama.
 
@@ -96,7 +98,7 @@ Alur awal: dosen membuat kelas → membagikan kode → mahasiswa mendaftar dan b
 - Kelas adaptif atau kontrol; satu mahasiswa satu kelas eksperimen agar kelompok tidak tercampur.
 - Pretest HTML + profil pengalaman, normalisasi 4 fitur, weighted KNN atau fallback skor, audit tetangga, dan CV k ganjil melalui admin.
 - Editor HTML/CSS/JS, autocomplete, pratinjau debounce 400 ms, konsol, draft server dan pemulihan lokal, hint bertingkat, tes DOM/JS.
-- Cakupan aktif 5 KC HTML, 10 materi dan 30 latihan. Katalog lengkap 25 KC tetap tersimpan; modul lain dinonaktifkan sementara. Instrumen tetap memerlukan validasi ahli/pilot.
+- Cakupan aktif 5 KC HTML, 10 materi dan 90 latihan. Katalog lengkap 25 KC tetap tersimpan; modul lain dinonaktifkan sementara. Instrumen tetap memerlukan validasi ahli/pilot.
 - BKT hanya observasi pertama tiap latihan; hint penuh menghasilkan observasi salah. Riwayat menyimpan versi parameter. Bobot Q-matrix memakai fractional likelihood; perlu disepakati dalam metodologi.
 - BN noisy-AND dengan **inferensi eksak variable elimination** dan soft evidence BKT; readiness memakai probabilitas gabungan semua prasyarat. Graf menolak siklus.
 - Rekomendasi deterministik, diagnosis remedial, mode kontrol urutan tetap, serta log input, snapshot graf/latihan, dan versi model.

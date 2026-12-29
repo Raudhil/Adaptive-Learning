@@ -13,6 +13,7 @@
     "account:create": "tsx scripts/create-account.ts",
     "test:grading": "tsx scripts/verify-grading.ts",
     "data:h01": "tsx scripts/generate-h01-data.ts",
+    "data:html": "tsx scripts/generate-html-data.ts",
     "db:migrate:kc25": "tsx scripts/migrate-kc25.ts"
   },
   "dependencies": {

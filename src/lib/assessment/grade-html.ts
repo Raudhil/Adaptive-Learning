@@ -3,7 +3,7 @@ import { parse as parseJS } from "@babel/parser";
 import type { Code,CodeAssessment,Exercise,IndicatorAssessment,RubricConfig } from "../types";
 import { defaultHtmlRubric,getHtmlComponents,getHtmlContract,type HtmlTaskContract } from "./html-rubrics";
 import { parseDocumentSource } from "./document-source";
-import { gradeAnalysis } from "./h01-analysis";
+import { gradeAnalysis } from "./analysis";
 import { gradeTargets } from "./grade-targets";
 import { readTargets } from "./target-source";
 
@@ -45,6 +45,23 @@ function changedTargets(task:HtmlTaskContract,features:Set<string>) {
  return [...features].some(feature=>!initial.has(feature));
 }
 
+// Feedback may name a line or quote the current value. Compare only the requirement itself.
+const requirement=(description:string)=>description.replace(/ \(baris \d+\)| Nilai saat ini “[^”]*”\./g,"");
+type Checks=Record<string,IndicatorAssessment["checks"]>;
+const metCorrectness=(checks:Checks)=>new Set(Object.entries(checks).filter(([id])=>id.startsWith("C"))
+ .flatMap(([id,items])=>items.filter(c=>c.passed).map(c=>id+requirement(c.description))));
+const starterGoals = new Map<HtmlTaskContract,Set<string>>();
+/** Moving or repairing supplied elements adds no new markup, so look for a requirement the starter does not meet. */
+function madeProgress(task:HtmlTaskContract,checks:Checks) {
+ if (!starterGoals.has(task)) {
+  const initial:Checks={};
+  gradeTargets(task,readTargets(task,task.starter_code.html),(id,description,passed)=>(initial[id]??=[]).push({description,passed}),true);
+  starterGoals.set(task,metCorrectness(initial));
+ }
+ const initial=starterGoals.get(task)!;
+ return [...metCorrectness(checks)].some(goal=>!initial.has(goal));
+}
+
 /** Pure static evaluation shared by all HTML KCs; never executes submitted code. */
 export function gradeHtml(exercise:Pick<Exercise,"id"|"instructions"|"kcs">,code:Code,rubric?:RubricConfig):CodeAssessment|null{
  const task=getHtmlContract(exercise);if(!task)return null;
@@ -53,9 +70,8 @@ export function gradeHtml(exercise:Pick<Exercise,"id"|"instructions"|"kcs">,code
  const config=rubric??defaultHtmlRubric(task.kc_id);
  const fragment=source?undefined:readTargets(task,code.html);
  const targets=fragment?.targets??all(source!.document).filter(n=>explicit(n)&&["html","head","body","meta","title"].includes(n.tagName));
- const expected=task.expected,checks:Record<string,IndicatorAssessment["checks"]>={};
- const hasWork=targets.length>0&&changedTargets(task,fragment?.features??documentFeatures(task,source!));
- const add=(id:string,description:string,passed:boolean,key?:string)=>(checks[id]??=[]).push({description,passed:hasWork&&passed,...(key?{key}:{})});
+ const expected=task.expected,checks:Checks={};
+ const add=(id:string,description:string,passed:boolean,key?:string)=>(checks[id]??=[]).push({description,passed,...(key?{key}:{})});
  let native=false;try{native=parseJS(code.js,{sourceType:"script"}).program.body.length===0;}catch{}
  let formatReady=true;
  if(fragment){
@@ -98,8 +114,15 @@ export function gradeHtml(exercise:Pick<Exercise,"id"|"instructions"|"kcs">,code
  const badIndent=indents.findIndex((n,i)=>n!==base+(depths[i]-minDepth)*unit || (depths[i]>minDepth && unit<=0));
  const indentTip=badIndent<0?"Gunakan indentasi yang konsisten.":"Sesuaikan indentasi <"+targets[badIndent].tagName+"> di baris "+targets[badIndent].sourceCodeLocation!.startLine+" dengan tingkat elemen.";
  add("Q2",indentTip,formatReady&&targets.length>1&&badIndent<0,source?"indent":undefined);
+ const hasWork=targets.length>0&&(task.requiresProgress?madeProgress(task,checks):changedTargets(task,fragment?.features??documentFeatures(task,source!)));
+ const noWork=task.requiresProgress&&targets.length>0?"Belum ada syarat soal yang bertambah terpenuhi dari kode awal. Periksa lagi bagian yang diminta.":"Kerjakan bagian yang diminta. Perubahan pada kode pendukung saja belum dinilai.";
+ // Without progress every indicator scores 0, but still name what the starter leaves to fix.
+ const unmet=(id:string)=>{
+  const failed=task.requiresProgress&&targets.length>0?(checks[id]??[]).filter(c=>!c.passed):[];
+  return failed.length?failed:[{description:noWork,passed:false}];
+ };
  const components=getHtmlComponents(task.kc_id).map(c=>{
-  const indicators:IndicatorAssessment[]=c.indicators.map(indicator=>{const evidence=!hasWork?[{description:"Kerjakan bagian yang diminta. Perubahan pada kode pendukung saja belum dinilai.",passed:false}]:checks[indicator.id]??[],passed=evidence.filter(e=>e.passed).length;return {...indicator,score:passed===0?0:passed===evidence.length?1:.5,checks:evidence};});
+  const indicators:IndicatorAssessment[]=c.indicators.map(indicator=>{const evidence=hasWork?checks[indicator.id]??[]:unmet(indicator.id),passed=evidence.filter(e=>e.passed).length;return {...indicator,score:passed===0?0:passed===evidence.length?1:.5,checks:evidence};});
   const score=indicators.reduce((sum,i)=>sum+i.score,0)/indicators.length,weight=config.weights[c.key];
   return {key:c.key,label:c.label,weight,score,points:round(score*weight),indicators};
  });

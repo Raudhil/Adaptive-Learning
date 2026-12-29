@@ -39,12 +39,15 @@ test("HTML rubric migration retires old tasks without changing historical attemp
   await transaction(installHtmlAssessment);
   assert.deepEqual(await snapshot(),before);
   const active=await getExercises();
-  assert.equal(active.length,30);assert.ok(active.every(e=>e.id.endsWith(e.kcs[0].id==="H01"?"-v3":"-v2")&&e.kcs.length===1));
-  const h01Bank=active.filter(e=>e.kcs[0].id==="H01");
-  for(const difficulty of [.3,.5,.7]){
-   const group=h01Bank.filter(e=>e.difficulty===difficulty);
-   assert.equal(new Set(group.map(e=>e.activity_type)).size,6);
-   assert.equal(group.find(e=>e.activity_type==="analysis")?.analysis?.questions.length,4);
+  assert.equal(active.length,90);assert.ok(active.every(e=>e.id.endsWith(e.kcs[0].id==="H01"?"-v3":"-v2")&&e.kcs.length===1));
+  for(const [kc,questions] of [["H01",4],["H02",3],["H03",3],["H04",4],["H05",4]] as const){
+   const bank=active.filter(e=>e.kcs[0].id===kc);
+   assert.equal(bank.length,18);
+   for(const difficulty of [.3,.5,.7]){
+    const group=bank.filter(e=>e.difficulty===difficulty);
+    assert.equal(new Set(group.map(e=>e.activity_type)).size,6);
+    assert.equal(group.find(e=>e.activity_type==="analysis")?.analysis?.questions.length,questions);
+   }
   }
   assert.equal((await db.query("SELECT code FROM drafts WHERE exercise_id='simpus-h01-2-v2'")).rows[0].code.html,"<p>Buku</p>");
   const retired=(await db.query("SELECT id,superseded_by FROM exercises WHERE superseded_by IS NOT NULL ORDER BY id")).rows;

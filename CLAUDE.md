@@ -7,7 +7,7 @@ Proyek skripsi ini membantu mahasiswa belajar HTML melalui latihan kode SIMPUS-M
 - Baca [spesifikasi KC HTML](docs/kc-html-spec.md) sebelum mengubah kurikulum, evaluator, BKT, KNN atau rekomendasi. Bedakan acuan pembimbing, perilaku kode saat ini dan usulan pilot.
 - Diagram pembimbing dalam Progres 6 menjadi acuan peran algoritma. SRS Oktober 2026 dan [proposal KC lama](docs/kc-mapping-proposal.md) berguna untuk riwayat desain.
 - MVP hanya mengaktifkan **H01–H05**. Pertahankan katalog dan riwayat modul lain. Jangan memasukkan CSS, JavaScript, React, PHP atau materi algoritma umum ke penilaian HTML.
-- Bank bawaan aktif memuat 10 materi dan 21 latihan. H01 memiliki 9 soal, H02–H05 masing-masing 3. Materi acuan ada di `KC/kode-praktikum/jobsheet-01/`.
+- Bank bawaan aktif memuat 10 materi dan 90 latihan. Setiap KC memiliki 18 soal, yaitu enam jenis aktivitas pada tiga tingkat kesulitan. Materi acuan utama ada di `KC/kode-praktikum/jobsheet-01/`.
 - Mahasiswa mengerjakan latihan, dosen mengelola kelas dan rubrik, admin mengelola konfigurasi, peneliti mengekspor data yang diizinkan.
 - Kelas adaptif menggunakan profil dan penguasaan. Kelas kontrol memakai urutan tetap. Pertahankan pemisahan mode pada API, rekomendasi dan analisis.
 
@@ -22,7 +22,7 @@ Node.js ≥20.9, npm, Next.js 16 App Router dengan Webpack, React 19, TypeScript
 | API | `src/app/api/[...path]/route.ts` merutekan permintaan. `src/lib/auth.ts`, `roles.ts` dan `validation.ts` mengatur akses dan validasi |
 | Alur belajar | `src/lib/learning.ts` mengatur pretest, penugasan, percobaan, pembaruan penguasaan dan rekomendasi |
 | Kurikulum | `src/lib/curriculum.ts` menyimpan cakupan dan versi instrumen. `curriculum-data.ts` menyimpan peta KC. `seed-data.ts` menyediakan data awal |
-| Penilaian | `src/lib/assessment/` memuat kontrak di `html-rubrics.ts`, soal H01 di `h01-tasks.ts`, evaluator di `grade-html.ts` dan versi bobot di `rubric-config.ts` |
+| Penilaian | `src/lib/assessment/` memuat kontrak di `html-rubrics.ts`, soal di `h01-tasks.ts` sampai `h05-tasks.ts`, evaluator di `grade-html.ts` dan versi bobot di `rubric-config.ts` |
 | Adaptasi | `src/lib/adaptive/` memisahkan `bkt.ts`, `knn.ts`, `recommender.ts` dan implementasi lama `bayes-net.ts` |
 | Penyimpanan | `db/schema.sql`, `src/lib/db.ts` dan `src/lib/db-schema.ts` menyediakan SQL berparameter, transaksi dan versi skema |
 | Penelitian | `src/lib/pilot.ts`, `analytics.ts`, `export.ts`, `scripts/calibrate_bkt.py` dan `scripts/evaluate_bkt.py` |
@@ -47,7 +47,7 @@ Target penerapan adalah PostgreSQL Supabase melalui `DATABASE_URL` dan driver `p
 3. **Menyesuaikan** — Gunakan penguasaan dan prasyarat untuk menentukan kebutuhan. Gunakan hasil tetangga untuk memilih soal, petunjuk atau remedial yang relevan. Simpan alasan dan gunakan BKT bila bukti tetangga tidak cukup.
 4. **Belajar** — Simpan hasil tindakan dan perbarui profil. Kalibrasi parameter BKT, pembaruan referensi model dan pengelompokan ulang bila diperlukan berlangsung offline dan berversi.
 
-**Perbedaan implementasi yang perlu dijaga.** Kode saat ini menjalankan KNN pretest, BKT dan BN untuk kesiapan. Target latihan menggabungkan KNN dan BKT, dengan BN ditunda. Pertahankan prasyarat kurikulum. Perlakukan penempatan pretest sebagai proses terpisah. [Simulasi tetangga H01](docs/knn-h01-simulasi.md) belum terintegrasi ke rekomendasi langsung.
+**Perbedaan implementasi yang perlu dijaga.** Kode saat ini menjalankan KNN pretest, BKT dan BN untuk kesiapan. Target latihan menggabungkan KNN dan BKT, dengan BN ditunda. Pertahankan prasyarat kurikulum. Perlakukan penempatan pretest sebagai proses terpisah. [Simulasi tetangga H01](docs/knn-h01-simulasi.md) dan [H02–H05](docs/knn-html-simulasi.md) belum terintegrasi ke rekomendasi langsung.
 
 ### Observasi dan fitur
 
@@ -83,6 +83,7 @@ Gunakan perintah dalam [package.json](package.json). Di PowerShell, gunakan `npm
 | `npm.cmd run test:grading` | Uji evaluator DOM dan Worker melalui Chrome dengan Playwright |
 | `npm.cmd run build` lalu `npm.cmd run test:smoke` | Uji aplikasi hasil build, HTTP, akses, alur belajar dan ekspor pada basis data terisolasi di port 3107 |
 | `npm.cmd run data:h01` | Buat ulang data sintetis di `output/knn-h01-simulasi/` bila dibutuhkan |
+| `npm.cmd run data:html` | Buat ulang data sintetis dan lembar soal H02–H05 di `output/knn-html-simulasi/` bila dibutuhkan |
 
 - Uji solusi lengkap, parsial, kosong, kode awal, batas H02/H05, kesalahan berulang dan versi rubrik. Periksa nilai historis setelah migrasi.
 - Uji observasi pertama, solusi penuh, pengiriman ulang, evaluator gagal, parameter BKT dan efek waktu. Uji data KNN minim, jarak nol, seri, kebocoran data, bank habis dan urutan kontrol.

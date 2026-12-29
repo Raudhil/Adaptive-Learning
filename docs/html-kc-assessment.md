@@ -1,6 +1,6 @@
 # Definisi dan penilaian KC HTML
 
-Pembaruan H01 pada 28 Desember 2026. Bank H01 tercantum di `src/lib/assessment/h01-tasks.ts` dan `src/lib/assessment/h01-analysis.ts`. Definisi dan indikator seluruh KC HTML ada di `src/lib/assessment/html-criteria.ts`. Evaluator `grade-html.ts` memeriksa H01 melalui `document-source.ts` dan H02–H05 melalui `target-source.ts` serta `grade-targets.ts`.
+Pembaruan bank soal pada 29 Desember 2026. Bank H01 tercantum di `src/lib/assessment/h01-tasks.ts` dan `h01-analysis.ts`. Bank H02–H05 tercantum di `h02-tasks.ts` sampai `h05-tasks.ts` pada folder yang sama. Definisi dan indikator seluruh KC HTML ada di `src/lib/assessment/html-criteria.ts`. Evaluator `grade-html.ts` memeriksa H01 melalui `document-source.ts` dan H02–H05 melalui `target-source.ts` serta `grade-targets.ts`.
 
 ## 1. Pembagian kemampuan
 
@@ -12,7 +12,7 @@ Setiap latihan bawaan mempunyai **satu KC utama**. Materi prasyarat boleh muncul
 | H02 | Menyusun struktur semantik dan hubungan aksesibilitas | C1 elemen sesuai fungsi; C2 hierarki heading atau hubungan label–kontrol; C3 nama dan konteks aksesibel | H01 | Label–kontrol dinilai di sini. Tujuan href, tipe/constraints input dan pasangan data tabel bukan target H02. |
 | H03 | Membuat tautan berteks dengan path relatif sesuai tujuan | C1 teks tautan; C2 path relatif portabel; C3 resolusi tujuan | H01 | Heading dan pembungkus navigasi disediakan sebagai pendukung. |
 | H04 | Merepresentasikan data berkolom melalui tabel HTML | C1 struktur tabel; C2 header kolom; C3 pasangan data; C4 caption dan scope | H02 | Semantik khusus tabel dinilai di sini; landmark umum dan kerangka dokumen tidak diuji ulang. |
-| H05 | Menyusun kontrol form, pengiriman dan constraints | C1 form/pengiriman; C2 kontrol/name/tipe; C3 required; C4 batas data/pilihan | H02 | Label disediakan sebagai pendukung. Kesalahan hubungan label–kontrol tidak mengurangi skor H05 atau memperbarui penguasaan H02. |
+| H05 | Menyusun kontrol form, pengiriman dan constraints | C1 form/pengiriman; C2 kontrol/name/tipe; C3 isian wajib dan isian yang boleh kosong; C4 batas data/pilihan | H02 | Label disediakan sebagai pendukung. Kesalahan hubungan label–kontrol tidak mengurangi skor H05 atau memperbarui penguasaan H02. |
 
 Contoh: `<input id="stok" name="stok" type="number" min="0" required>` dengan `<label for="stok">Stok</label>` melibatkan dua konsep. Soal H02 menguji label yang terhubung; soal H05 menguji name, tipe dan batas isian. Penggunaan elemen form pada kedua KC tidak berarti indikator yang sama dihitung dua kali.
 
@@ -64,11 +64,13 @@ Tes di browser memeriksa halaman yang terbentuk. Server juga memeriksa tag asli,
 | H02 | Jumlah landmark, urutan h1 dan h2, nama nav, ID bagian, label berteks dengan for/id unik atau pembungkus input, bantuan, teks tombol | Dua main, dua label untuk input yang sama, referensi bantuan ganda, judul bagian sebelum judul utama |
 | H03 | Teks masing-masing tautan, href relatif, resolusi dari lokasi dokumen, jumlah tautan dan keunikan tujuan | Tautan kosong atau tambahan, tujuan tertukar, dua path yang mengarah ke halaman sama |
 | H04 | Struktur eksplisit tabel, posisi caption, header dan scope, jumlah baris dan kolom, isi setiap sel dan penggabungan sel | Tbody buatan browser, data ganda, nilai salah pada baris dan kolom tertentu |
-| H05 | Form dan pengiriman, kontrol milik form yang tepat, name, tipe dan status aktif, required, batas angka dan panjang, pilihan select | Form bersarang, nama ganda, tombol nonaktif, min kosong, opsi duplikat atau nonaktif |
+| H05 | Form dan pengiriman, kontrol milik form yang tepat, name, tipe dan status aktif, required, batas angka dan panjang, nilai tetap, pilihan select | Form bersarang, nama ganda, tombol nonaktif, min kosong, opsi duplikat atau nonaktif |
 
 E1 memeriksa jumlah dan pengulangan elemen yang diminta. Tag yang diabaikan parser atau penutup wajib yang hilang dapat mengurangi C1 dan E1. Untuk input, tag penutup justru salah. Penutup opsi dan sel tabel boleh dihilangkan selama strukturnya sah. H04 tetap memerlukan pembuka thead, tbody, dan tr yang ditulis sendiri.
 
 E2 memeriksa div/span kosong dan pembungkus berlebih di bagian tugas. Q1 memeriksa atribut target, tanda kutip, dan duplikasi. Atribut boolean seperti `required` boleh ditulis tanpa nilai. Q2 memeriksa baris dan kedalaman indentasi. Kelengkapan bagian tugas menjadi syarat skor penuh E2, Q1, dan Q2. Menghapus sebagian kode awal tanpa menambahkan elemen, atribut atau isi yang dinilai tidak membuka poin untuk kode bawaan.
+
+Kode awal soal 4–15 dapat sudah memenuhi sebagian syarat. Nilai baru muncul setelah ada syarat lain yang terpenuhi. Sebelum itu semua indikator bernilai 0, dan rincian tetap menyebutkan bagian yang masih perlu dikerjakan.
 
 **Contoh dengan bobot 60/20/20** berikut memakai solusi lengkap latihan pertama tiap KC dengan satu perubahan. Sebuah indikator yang hanya terpenuhi sebagian mendapat 0,5 berapa pun jumlah pemeriksaan yang gagal di dalamnya. Setiap indikator correctness H02 dan H03 bernilai maksimal 20 poin, sedangkan H04 dan H05 maksimal 15 poin. Setiap indikator efisiensi atau kualitas kode bernilai maksimal 10 poin.
 
@@ -79,11 +81,13 @@ E2 memeriksa div/span kosong dan pembungkus berlebih di bagian tugas. Q1 memerik
 | H04 mengganti stok HTML Dasar dari 2 menjadi 20 | C3 | 52,5 | 20 | 20 | 92,5 |
 | H05 menambahkan pembuka form kedua sebelum label pertama di baris terpisah | C1 dan E1 | 52,5 | 15 | 20 | 87,5 |
 
-Ringkasan menampilkan maksimal lima saran. Buka **Rincian indikator** untuk melihat semua pemeriksaan dan kontribusi tiap indikator. Penilaian terbatas pada syarat yang dapat diperiksa secara statis. Misalnya, untuk teks tombol H02, evaluator memeriksa minimal lima karakter dan keberadaan huruf. Makna pedagogis teks tersebut masih perlu ditinjau manusia.
+Ringkasan menampilkan maksimal lima saran. Buka **Rincian indikator** untuk melihat semua pemeriksaan dan kontribusi tiap indikator. Penilaian terbatas pada syarat yang dapat diperiksa secara statis. Misalnya, untuk teks tombol H02 soal 2, evaluator memeriksa minimal lima karakter dan keberadaan huruf. Makna pedagogis teks tersebut masih perlu ditinjau manusia. Soal 4–15 menyebutkan teks yang harus muncul, sehingga evaluator mencocokkannya langsung.
 
 ## 3. Kontrak latihan
 
-Setiap sel memuat nomor soal H01 dan konteksnya. Nomor 1–9 mempertahankan ID, instruksi dan solusi sebelumnya.
+Setiap KC memiliki 18 soal, yaitu enam jenis aktivitas pada tiga tingkat kesulitan. Setiap sel memuat nomor soal dan konteksnya.
+
+**H01**
 
 | Aktivitas | Mudah | Sedang | Sulit |
 |---|---|---|---|
@@ -94,20 +98,59 @@ Setiap sel memuat nomor soal H01 dan konteksnya. Nomor 1–9 mempertahankan ID, 
 | Menulis dari awal | 14 · Sambutan | 15 · Lokasi rak | 9 · Koleksi digital |
 | Analisis kode | 16 · Kartu anggota | 17 · Daftar tunggu | 18 · Audit halaman rak |
 
-Soal 1–15 memakai editor dan rubrik tiga komponen. Soal 16–18 menampilkan sumber tetap dan empat pertanyaan pilihan ganda tentang kerangka, bahasa atau metadata, judul tab dan isi halaman. Setiap keputusan benar mendapat 25 poin. Tidak ada nilai format atau efisiensi untuk jawaban pilihan ganda. Empat jawaban wajib diisi sebelum pengiriman. Server memeriksa pilihan dan mengembalikan penjelasan per indikator. Seperti pada soal kode, observasi BKT positif memerlukan kelulusan penuh pada percobaan pertama tanpa hint solusi.
+**H02**
 
-| KC | Latihan 1 | Latihan 2 | Latihan 3 |
+| Aktivitas | Mudah | Sedang | Sulit |
 |---|---|---|---|
-| H02 | Landmark beranda | Form anggota yang berlabel | Hierarki katalog |
-| H03 | Menu beranda | Menu halaman buku | Kembali dari form anggota |
-| H04 | Katalog buku | Daftar anggota | Riwayat peminjaman |
-| H05 | Form stok buku | Identitas anggota | Tahun dan kategori |
+| Melengkapi kode | 4 · Label kotak pencarian buku | 2 · Form anggota yang berlabel | 12 · Lengkapi label form registrasi |
+| Memperbaiki kesalahan | 5 · Perbaiki label form login | 8 · Perbaiki struktur halaman daftar buku | 13 · Audit halaman daftar anggota |
+| Menyusun ulang | 1 · Landmark beranda | 10 · Ganti div dengan elemen semantik | 3 · Hierarki katalog |
+| Memodifikasi | 6 · Pakai ulang halaman buku untuk anggota | 9 · Ubah beranda menjadi dashboard petugas | 14 · Tambah email dan bantuan pada form anggota |
+| Menulis dari awal | 7 · Buat halaman pengumuman | 11 · Buat form login berlabel | 15 · Buat beranda dengan kartu ringkasan |
+| Analisis kode | 16 · Baca susunan halaman beranda | 17 · Telusuri label form anggota | 18 · Audit halaman pencarian buku |
 
-H01 memakai ID `simpus-h01-1-v3` sampai `simpus-h01-18-v3`, dengan indikator `h01-criteria-v4` untuk kode dan `h01-analysis-v1` untuk analisis. H02–H05 memakai 12 soal v2 dan indikator v3. Nilai kesulitan 0,3/0,5/0,7 adalah usulan yang masih perlu dikalibrasi.
+**H03**
 
-Soal 1–3 meminta perbaikan terarah pada kode yang tersedia. Soal 4–6 memerlukan penyusunan dokumen dari fragmen atau penyesuaian metadata. Soal 7–9 meminta penggabungan dua halaman, perbaikan beberapa kesalahan, dan penulisan dokumen dari editor kosong. Soal tetap mengukur kerangka HTML walaupun memakai nama halaman katalog atau pendaftaran.
+| Aktivitas | Mudah | Sedang | Sulit |
+|---|---|---|---|
+| Melengkapi kode | 1 · Menu beranda | 2 · Menu halaman buku | 3 · Kembali dari form anggota |
+| Memperbaiki kesalahan | 4 · Perbaiki tautan di beranda | 8 · Perbaiki menu halaman tambah buku | 12 · Perbaiki path yang tidak portabel |
+| Menyusun ulang | 6 · Masukkan teks ke dalam tautan | 10 · Pasangkan teks dengan tujuannya | 14 · Satukan dua menu yang tumpang tindih |
+| Memodifikasi | 5 · Tambahkan tautan Tambah Anggota | 9 · Samakan menu halaman daftar buku | 13 · Sesuaikan menu untuk halaman arsip |
+| Menulis dari awal | 7 · Buat tautan dari daftar buku | 11 · Buat menu halaman tambah anggota | 15 · Buat menu halaman riwayat peminjaman |
+| Analisis kode | 16 · Baca menu di beranda | 17 · Telusuri tautan dari folder buku | 18 · Audit menu setelah halaman dipindah |
+
+**H04**
+
+| Aktivitas | Mudah | Sedang | Sulit |
+|---|---|---|---|
+| Melengkapi kode | 4 · Lengkapi header daftar buku | 8 · Lengkapi data anggota | 12 · Lengkapi tabel riwayat peminjaman |
+| Memperbaiki kesalahan | 5 · Perbaiki sel header tabel buku | 9 · Perbaiki baris yang bergeser | 13 · Audit tabel transaksi terbaru |
+| Menyusun ulang | 7 · Pindahkan header ke kepala tabel | 11 · Ubah kumpulan teks menjadi tabel | 15 · Gabungkan dua tabel anggota |
+| Memodifikasi | 6 · Tambah dua buku baru | 10 · Tambah kolom Tanggal Bergabung | 14 · Ubah daftar buku menjadi laporan stok |
+| Menulis dari awal | 1 · Katalog buku | 2 · Daftar anggota | 3 · Riwayat peminjaman |
+| Analisis kode | 16 · Baca tabel daftar buku | 17 · Telusuri tabel anggota | 18 · Audit tabel transaksi |
+
+**H05**
+
+| Aktivitas | Mudah | Sedang | Sulit |
+|---|---|---|---|
+| Melengkapi kode | 1 · Form stok buku | 2 · Identitas anggota | 3 · Tahun dan kategori |
+| Memperbaiki kesalahan | 4 · Perbaiki isian stok buku | 8 · Perbaiki form tambah anggota | 12 · Perbaiki form tambah buku |
+| Menyusun ulang | 6 · Masukkan isian login ke dalam form | 10 · Satukan dua form tambah buku | 14 · Rapikan pilihan form peminjaman |
+| Memodifikasi | 5 · Tambahkan isian email anggota | 9 · Ubah pencarian menjadi filter riwayat | 13 · Ubah form tambah menjadi form edit |
+| Menulis dari awal | 7 · Buat form pencarian buku | 11 · Buat form registrasi petugas | 15 · Buat form tambah buku lengkap |
+| Analisis kode | 16 · Baca form tambah buku | 17 · Telusuri form tambah anggota | 18 · Audit form tambah buku |
+
+Soal 1–15 memakai editor dan rubrik tiga komponen. Soal 16–18 menampilkan sumber tetap dan pertanyaan pilihan ganda, satu untuk setiap indikator correctness. H01, H04 dan H05 memiliki empat pertanyaan masing-masing 25 poin. H02 dan H03 memiliki tiga pertanyaan dengan nilai yang sama. Tidak ada nilai format atau efisiensi untuk jawaban pilihan ganda. Semua jawaban wajib diisi sebelum pengiriman. Server memeriksa pilihan dan mengembalikan penjelasan per indikator. Seperti pada soal kode, observasi BKT positif memerlukan kelulusan penuh pada percobaan pertama tanpa hint solusi.
+
+H01 memakai ID `simpus-h01-1-v3` sampai `simpus-h01-18-v3`, dengan indikator `h01-criteria-v4` untuk kode dan `h01-analysis-v1` untuk analisis. H02–H05 memakai ID berakhiran v2, misalnya `simpus-h02-1-v2` sampai `simpus-h02-18-v2`, dengan indikator v3 untuk kode dan `h02-analysis-v1` sampai `h05-analysis-v1` untuk analisis. ID, instruksi dan solusi H01 nomor 1–9 serta H02–H05 nomor 1–3 tidak berubah. Nilai kesulitan 0,3/0,5/0,7 adalah usulan yang masih perlu dikalibrasi.
+
+Pada H01, soal 1–3 meminta perbaikan terarah pada kode yang tersedia. Soal 4–6 memerlukan penyusunan dokumen dari fragmen atau penyesuaian metadata. Soal 7–9 meminta penggabungan dua halaman, perbaikan beberapa kesalahan, dan penulisan dokumen dari editor kosong. Soal tetap mengukur kerangka HTML walaupun memakai nama halaman katalog atau pendaftaran.
 
 Acuan utama adalah [Jobsheet 01 bagian 1.2](../KC/kode-praktikum/jobsheet-01/Dokumentasi/01-konsep-dasar.md) dan [cheatsheet bagian 1.1](../KC/Cheatsheet-PHP-HTML-CSS.md). Deskripsi halaman ditambahkan sebagai pengayaan. Jalankan `npm run data:h01` untuk membuat lembar tinjauan soal lengkap di `output/knn-h01-simulasi/bank-soal-h01.md` dan [data KNN sintetis](knn-h01-simulasi.md).
+
+Soal 4–18 pada H02–H05 disusun dari halaman SIMPUS-Mini di folder `KC/`, seperti beranda, daftar buku, form anggota dan riwayat peminjaman. Setiap soal menyimpan berkas acuannya. Jalankan `npm run data:html` untuk membuat lembar tinjauan `bank-soal-h02.md` sampai `bank-soal-h05.md` di `output/knn-html-simulasi/`, lengkap dengan acuan, kode awal, petunjuk dan contoh jawaban, beserta [data KNN sintetis](knn-html-simulasi.md).
 
 Instruksi soal harus cocok dengan kontrak aktif dan mempunyai satu KC utama yang sesuai. Mengganti instruksi bawaan atau membuat soal HTML baru memerlukan penambahan kontrak dan pemeriksaannya; pengiriman yang tidak cocok ditolak dengan pesan konfigurasi, agar tidak memakai rubrik soal lain.
 
@@ -133,8 +176,8 @@ Perubahan bobot berikutnya membuat versi baru pada `kc_assessment_rubrics` dan h
 
 ## 6. Verifikasi
 
-- Unit evaluator: seluruh 30 solusi lengkap bernilai 100, kode awal/kosong bernilai 0; kesalahan target mendapat skor parsial; batas H01/H02/H03/H05 diuji.
+- Unit evaluator: seluruh 90 solusi lengkap bernilai 100, kode awal/kosong bernilai 0; kesalahan target mendapat skor parsial; cara penulisan yang setara tetap bernilai 100; batas H01/H02/H03/H05 diuji.
 - Integrasi database: hasil dihitung server, perubahan penguasaan hanya pada KC utama, nilai historis tidak berubah, versi bobot independen per KC, migrasi aditif dan idempoten.
-- Browser: tes kode asli H01, tes DOM KC lain, rincian indikator mahasiswa, lima rubrik dosen dan penyimpanan bobot dengan validasi total 100%.
+- Browser: tes kode asli H01, tes DOM KC lain, kesesuaian tes browser dengan penilaian server pada jawaban benar H02–H05, rincian indikator mahasiswa, lima rubrik dosen dan penyimpanan bobot dengan validasi total 100%.
 
 Rubrik dan level kesulitan masih memerlukan penelaahan dosen/ahli sebelum dipakai sebagai instrumen penelitian final.

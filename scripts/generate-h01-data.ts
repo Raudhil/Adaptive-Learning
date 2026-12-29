@@ -7,8 +7,8 @@ import {configSchema,trainingSchema} from "../src/lib/validation";
 import {defaultHtmlRubric,getHtmlComponents} from "../src/lib/assessment/html-rubrics";
 import {gradeHtml} from "../src/lib/assessment/grade-html";
 import {htmlSolutions} from "../src/lib/assessment/html-exercises";
-import {activityLabels} from "../src/lib/assessment/activity-labels";
 import {analyzeSource} from "../src/lib/sandbox/source";
+import {bankSections} from "./bank-markdown";
 
 const folder=process.env.H01_OUTPUT_DIR||join("output","knn-h01-simulasi");
 mkdirSync(folder,{recursive:true});
@@ -124,21 +124,8 @@ json("ringkasan.json",{data_kind:"simulation",seed,totals,uniqueAnswers:variants
   pretest:{features:profileHeaders.slice(4,8),k:defaultConfig.k,referenceSize:demo.length,excludeSelf:true},
   bkt:{...defaultConfig.bkt,initialByLevel:defaultConfig.initialByLevel,threshold:defaultConfig.masteryThreshold}});
 copyFileSync("docs/knn-h01-simulasi.md",join(folder,"README.md"));
-const codeBlock=(html:string)=>["```html",html,"```"].join("\n");
-const inlineHtml=(s:string)=>s.replace(/<[^>]+>/g,tag=>"`"+tag+"`");
-const sections=bank.map((ex,i)=>[
-  `## ${i+1}. ${ex.title} (${ex.difficulty===.3?"mudah":ex.difficulty===.5?"sedang":"sulit"})`,
-  [ex.id,activityLabels[ex.activity_type!]].join(" · "),
-  inlineHtml(ex.instructions).split("\n").join("  \n"),
-  ...(ex.analysis?["### Kode untuk dianalisis",codeBlock(ex.analysis.snippet),
-    ...ex.analysis.questions.map((q,n)=>[String(n+1)+". "+q.prompt,...q.options.map((o,k)=>"   - "+"ABC"[k]+". "+inlineHtml(o))].join("\n"))]
-    :["### Kode awal",ex.starter_code.html?codeBlock(ex.starter_code.html):"Editor kosong."]),
-  "### Petunjuk",ex.hints.slice(0,2).map((hint,n)=>`${n+1}. ${inlineHtml(hint)}`).join("\n"),
-  "### Contoh jawaban untuk peninjau",ex.analysis?Array.from(htmlSolutions[ex.id].html).join(", "):codeBlock(htmlSolutions[ex.id].html),
-  "### Pemeriksaan",ex.tests.map(t=>"- "+t.description).join("\n"),
-].join("\n\n"));
 write("bank-soal-h01.md",["# H01 — Struktur dokumen HTML",
   "Bahan tinjauan dosen. Analisis kode memiliki 4 pertanyaan bernilai 25 poin per jawaban benar. Latihan penyuntingan dan penulisan HTML menggunakan bobot kebenaran 60%, efisiensi 20% dan kualitas kode 20%. Tingkat kesulitan masih berupa usulan.",
   "Acuan materi dari Jobsheet 01 bagian 1.2 dan Cheatsheet PHP, HTML & CSS bagian 1.1. Latihan deskripsi halaman adalah pengayaan metadata HTML.",
-  ...sections].join("\n\n")+"\n");
+  ...bankSections(bank)].join("\n\n")+"\n");
 console.log({folder,totals,splits,labels,uniqueAnswers:variants.size,checks:checks.length,neighbors:neighbors.length});
