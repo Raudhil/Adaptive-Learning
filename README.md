@@ -6,7 +6,7 @@ Implementasi lokal SRS draf 0.1 (22 Oktober 2026). Next.js App Router + TypeScri
 
 - Setelah pretest, KNN berbobot jarak menggunakan referensi aktif yang lolos pemeriksaan. Kelas adaptif simulasi dengan daftar referensi kosong memakai [300 profil sintetis](docs/knn-h01-simulasi.md). Kelas data nyata tidak memakai profil simulasi ini.
 - Profil awal berlaku untuk HTML secara keseluruhan. Saat pertama membuka setiap KC yang siap, pemula mendapat soal mudah, menengah mendapat soal sedang, dan mahir mendapat soal sulit. Sistem memilih kesulitan terdekat dengan 0,3, 0,5 atau 0,7 dan memakai ID sebagai pemecah seri.
-- Setelah percobaan pertama pada KC tersebut, sistem menggabungkan BKT dan KNN latihan. BKT menentukan tingkat soal. KNN mencari lima mahasiswa serupa dan mendahulukan jenis soal yang berhasil bagi mereka. Jika bukti dari mahasiswa serupa belum cukup, BKT menentukan sendiri. Kelas kontrol mengikuti urutan tetap.
+- Setelah percobaan pertama pada KC tersebut, sistem menggabungkan BKT dan KNN latihan. BKT menentukan tingkat soal. KNN mencari lima mahasiswa serupa dan mendahulukan jenis soal yang berhasil bagi sedikitnya dua di antaranya. Jika buktinya belum cukup atau soal jenis itu sudah habis, BKT menentukan sendiri. Kelas kontrol mengikuti urutan tetap.
 - KC berikutnya terbuka setelah semua prasyaratnya mencapai 95%. Aturan ini sama untuk H01–H05.
 - Materi KC ditampilkan sebelum soal berikutnya setelah dua jawaban salah berturut-turut, atau ketika penguasaan rendah dan mahasiswa serupa juga gagal. Lihat [aturan lengkapnya](docs/kc-html-spec.md#6-penggabungan-keputusan-bkt-dan-knn).
 - Tombol **Kerjakan latihan** meminta rekomendasi untuk KC yang dibuka. Server membatasi editor, draf, petunjuk, dan pengiriman ke soal yang pernah diberikan sistem kepada mahasiswa di kelas itu. Soal tersebut tetap dapat dicoba ulang.
@@ -102,7 +102,7 @@ Alur awal: dosen membuat kelas → membagikan kode → mahasiswa mendaftar dan b
 - Editor HTML/CSS/JS, autocomplete, pratinjau debounce 400 ms, konsol, draft server dan pemulihan lokal, hint bertingkat, tes DOM/JS.
 - Cakupan aktif 5 KC HTML, 10 materi dan 90 latihan. Katalog lengkap 25 KC tetap tersimpan; modul lain dinonaktifkan sementara. Instrumen tetap memerlukan validasi ahli/pilot.
 - BKT hanya observasi pertama tiap latihan; hint penuh menghasilkan observasi salah. Parameter tersedia per KC dan dihitung dengan EM secara offline. Riwayat menyimpan versi parameter. Bobot Q-matrix memakai fractional likelihood; perlu disepakati dalam metodologi.
-- Gabungan KNN dan BKT (`fusion-v1`) untuk memilih soal berikutnya, materi sebelum mencoba lagi, dan aturan prasyarat 95%. Kode Bayesian Network disimpan untuk riwayat tanpa memengaruhi pemilihan soal. Graf prasyarat menolak siklus.
+- Gabungan KNN dan BKT (`fusion-v2`) untuk memilih soal berikutnya, materi sebelum mencoba lagi, dan aturan prasyarat 95%. Kode Bayesian Network disimpan untuk riwayat tanpa memengaruhi pemilihan soal. Graf prasyarat menolak siklus.
 - Rekomendasi deterministik, mode kontrol urutan tetap, serta log input, jarak tetangga, snapshot graf/latihan, dan versi model.
 - Heatmap kelas dan penanda risiko; CRUD konsep/prasyarat, materi, latihan/test case; konfigurasi model berversi dan manajemen peran.
 - Ekspor CSV percobaan, pretest/audit KNN, dan keputusan rekomendasi tanpa kolom nama/email, menggunakan HMAC pseudonim, tanggal UTC inklusif, serta filter consent. Kode mentah tidak diekspor karena dapat mengandung identitas dalam komentar.

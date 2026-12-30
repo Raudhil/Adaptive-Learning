@@ -47,7 +47,7 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
   const recs=(await db.query("SELECT * FROM recommendations ORDER BY created_at DESC")).rows;assert.ok(recs.length>=3);assert.equal(recs[0].inputs.param_version,(await db.query("SELECT version FROM model_params WHERE active=true")).rows[0].version+"+bkt-simulasi-v1");
   // The full fusion evidence is stored for the audit. The student only receives the reason.
   const {algorithm,fusion}=recs[0].inputs;
-  assert.deepEqual([algorithm,fusion.band,fusion.neighbors.length,fusion.reference.students],["fusion-v1","rendah",5,300]);
+  assert.deepEqual([algorithm,fusion.band,fusion.neighbors.length,fusion.reference.students],["fusion-v2","rendah",5,300]);
   assert.ok(fusion.neighbors.every((n:any)=>n.id.startsWith("sim-h01-")));
   assert.ok(!JSON.stringify(second.next).includes("sim-h01-")&&!("fusion" in second.next));
   assert.deepEqual(second.next.materials,[]);
@@ -78,9 +78,11 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
   }
   assert.deepEqual([h01.length,step.kc_id],[4,"H02"],"four correct answers master H01 and open H02");
   assert.deepEqual(h01.map(id=>seedExercises.find(e=>e.id===id)!.difficulty),[.3,.3,.5,.7],"the level follows mastery");
-  // Exercises issued by the previous rule version stay open.
-  await db.query("UPDATE recommendations SET inputs=jsonb_set(inputs,'{algorithm}','\"guided-v2\"') WHERE user_id='steady'");
-  assert.equal((await requireAssignment("steady",step.exercise_id!)).exercise_id,step.exercise_id);
+  // Exercises issued by the previous rule versions stay open.
+  for(const version of ["guided-v2","guided-v3","fusion-v1"]){
+   await db.query("UPDATE recommendations SET inputs=jsonb_set(inputs,'{algorithm}',to_jsonb($1::text)) WHERE user_id='steady'",[version]);
+   assert.equal((await requireAssignment("steady",step.exercise_id!)).exercise_id,step.exercise_id);
+  }
   // Set up ready prerequisite states for the independent rubric fixtures below.
   await db.query("UPDATE mastery_states SET p_learned=.99 WHERE user_id='student'");
   for(const kcId of ["H02","H03","H04"]){

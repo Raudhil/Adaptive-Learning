@@ -40,7 +40,7 @@ export function evaluatePractice(students:PracticeStudent[],reference:ReferenceB
     total.correct+=actual;
     total.advised+=Number(advised);
     if(advised&&exercise.id===next.exercise_id){total.followed++;total.followedCorrect+=actual;}
-    const seen=audit.activities.find(a=>a.activity===exercises.get(next.exercise_id)!.activity_type&&a.support>=audit.settings.minSupport);
+    const seen=audit.activities.find(a=>a.activity===exercises.get(next.exercise_id)!.activity_type&&a.tried>=audit.settings.minSupport);
     if(seen){total.checked++;total.agreed+=Number(seen.success>audit.settings.minSuccess===next.correct);}
   }
   const share=(part:number,whole:number)=>whole?Number((part/whole).toFixed(4)):null;

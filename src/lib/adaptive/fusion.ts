@@ -3,7 +3,7 @@ import type { Exercise, FusionSettings, KC, ModelConfig } from "../types";
 import { activityLabels } from "../assessment/activity-labels";
 import { nearestStudents, neighborEvidence, practiceProfile, PROFILE_VERSION, type PracticeReference, type PracticeStep } from "./practice";
 
-export const FUSION_VERSION="fusion-v1";
+export const FUSION_VERSION="fusion-v2";
 /** Starting values from docs/kc-html-spec.md section 6. Validate them on pilot data before an experiment. */
 export const defaultFusion:FusionSettings={k:5,low:.5,high:.8,minSupport:2,minSuccess:.5,reviewAfter:2};
 const difficulty={rendah:.3,sedang:.5,tinggi:.7};
@@ -34,8 +34,8 @@ export function fuse({kc,mastery,config,exercises,activityOf,steps,reference,fit
   const {failing,activities}=neighborEvidence(neighbors,activityOf);
 
   // 3. Fusion: within the BKT level, prefer the activity that worked for similar students.
-  const proven=(e:Exercise)=>enough?activities.find(a=>a.activity===e.activity_type&&a.support>=settings.minSupport&&a.success>settings.minSuccess):undefined;
-  const [{exercise,evidence}]=suitable.map(exercise=>({exercise,evidence:proven(exercise)})).sort((a,b)=>
+  const proven=enough?activities.filter(a=>a.support>=settings.minSupport&&a.success>settings.minSuccess):[];
+  const [{exercise,evidence}]=suitable.map(exercise=>({exercise,evidence:proven.find(a=>a.activity===exercise.activity_type)})).sort((a,b)=>
     (b.evidence?.success??0)-(a.evidence?.success??0)||(b.evidence?.support??0)-(a.evidence?.support??0)
     ||fit(a.exercise)-fit(b.exercise)||a.exercise.id.localeCompare(b.exercise.id,"en",{numeric:true}));
 
@@ -49,6 +49,7 @@ export function fuse({kc,mastery,config,exercises,activityOf,steps,reference,fit
     level===wanted?`Penguasaan ${kc.id} kamu ${band} (${percent}%), jadi soal berikutnya tingkat ${level}.`
       :`Penguasaan ${kc.id} kamu ${band} (${percent}%). Soal baru tingkat ${wanted} sudah habis, jadi dipilih tingkat ${level}.`,
     evidence?`Jenis "${activityLabels[evidence.activity]}" dipilih karena paling sering berhasil untuk mahasiswa dengan pola belajar serupa.`
+      :proven.length?`Soal baru jenis ${proven.map(a=>`"${activityLabels[a.activity]}"`).join(" dan ")} yang berhasil untuk mahasiswa serupa sudah habis di tingkat ini, jadi jenis soal mengikuti urutan bank soal.`
       :"Bukti dari mahasiswa serupa belum cukup, jadi jenis soal mengikuti urutan bank soal.",
     ...review?[`${stuck?`${failures} jawaban terakhirmu belum tepat`:"Mahasiswa serupa juga kesulitan di sini"}. Baca materi ${kc.id} dulu sebelum mencoba lagi.`]:[],
   ].join(" ");

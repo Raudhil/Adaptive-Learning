@@ -79,25 +79,27 @@ export function nearestStudents(profile:number[],kc:string,moments:PracticeMomen
     .map(({moment,sum})=>({...moment,distance:Math.sqrt(sum)}));
 }
 
-export type Evidence={activity:ActivityType; support:number; success:number};
+/** `tried` counts the similar students who did this activity next, `support` those who succeeded at it. */
+export type Evidence={activity:ActivityType; tried:number; support:number; success:number};
 /** Closer students count more. Their next results are read only here, after the neighbors have been chosen. */
 export function neighborEvidence(neighbors:Neighbor[],activityOf:(exerciseId:string)=>ActivityType|undefined) {
   const identical=neighbors.some(n=>n.distance===0);
   const weight=({distance}:Neighbor)=>identical?Number(distance===0):1/distance;
   const total=neighbors.reduce((sum,n)=>sum+weight(n),0);
-  const groups=new Map<ActivityType,{weight:number; correct:number; support:number}>();
+  const groups=new Map<ActivityType,{weight:number; correct:number; tried:number; support:number}>();
   for(const neighbor of neighbors){
     const activity=activityOf(neighbor.next.exercise_id), w=weight(neighbor);
     if(!activity||!w)continue;
-    const group=groups.get(activity)??{weight:0,correct:0,support:0};
+    const group=groups.get(activity)??{weight:0,correct:0,tried:0,support:0};
     group.weight+=w;
     group.correct+=w*Number(neighbor.next.correct);
-    group.support++;
+    group.tried++;
+    group.support+=Number(neighbor.next.correct);
     groups.set(activity,group);
   }
   return {
     /** Share of similar students who had just failed as well. */
     failing:total?neighbors.reduce((sum,n)=>sum+weight(n)*Number(n.failed),0)/total:0,
-    activities:Array.from(groups,([activity,g]):Evidence=>({activity,support:g.support,success:g.correct/g.weight})),
+    activities:Array.from(groups,([activity,g]):Evidence=>({activity,tried:g.tried,support:g.support,success:g.correct/g.weight})),
   };
 }

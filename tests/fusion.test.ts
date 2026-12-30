@@ -189,9 +189,11 @@ test("BKT sets the level, KNN only chooses the activity within it",()=>{
     assert.deepEqual([audit.band,exercise.difficulty,exercise.activity_type],[band,difficulty,"debugging"]);
     assert.match(reason,new RegExp(`${band} \\(${Math.round(p*100)}%\\)`));
   }
-  // The proven activity is finished on this level, so BKT decides alone.
-  const done=[...failedOnce,answer("H01",pick("H01","debugging",.3),true)];
-  assert.equal(decide(.42,done,reference).audit.used,"bkt");
+  // The proven activity is finished on this level, so BKT decides alone. The evidence itself was not missing.
+  const done=[...failedOnce,answer("H01",pick("H01","debugging",.3),true)], finished=decide(.42,done,reference);
+  assert.deepEqual([finished.audit.used,finished.exercise.difficulty],["bkt",.3]);
+  assert.match(finished.reason,/Soal baru jenis "Memperbaiki kesalahan" yang berhasil untuk mahasiswa serupa sudah habis di tingkat ini/);
+  assert.doesNotMatch(finished.reason,/belum cukup/);
   // Without an easy exercise left, the nearest level follows and the reason says so.
   const easy=bank("H01").filter(e=>e.difficulty===.3).map(e=>answer("H01",e.id,true));
   const next=decide(.42,easy);
@@ -209,7 +211,12 @@ test("Weak neighbor evidence falls back to BKT; ties and identical profiles stay
   assert.equal(alone(five).audit.used,"knn+bkt");
   assert.equal(alone(five.slice(0,4)).audit.used,"bkt","fewer than k similar students");
   assert.equal(alone([["analysis",true],["debugging",true],["completion",true],["modification",true],["restructuring",true]]).audit.used,"bkt","one supporter each");
-  assert.equal(alone([["analysis",true],["analysis",false],["debugging",true],["debugging",false],["completion",false]]).audit.used,"bkt","half of them is no majority");
+  assert.equal(alone([["analysis",true],["analysis",true],["analysis",false],["analysis",false],["completion",false]]).audit.used,"bkt","half of them is no majority");
+  // One success next to one failure is no evidence, even when the student who succeeded is the closest one.
+  const single=alone([["analysis",true,.05],["analysis",false],["debugging",false],["completion",false],["modification",false]]);
+  const analysis=single.audit.activities.find(a=>a.activity==="analysis")!;
+  assert.deepEqual([analysis.tried,analysis.support,analysis.success>.5,single.audit.used],[2,1,true,"bkt"]);
+  assert.match(single.reason,/Bukti dari mahasiswa serupa belum cukup/);
   const fallback=decide(.25,failedOnce);
   assert.equal(fallback.exercise.id,bank("H01").find(e=>e.difficulty===.3&&e.id!==first)!.id,"lowest exercise number");
   assert.match(fallback.reason,/Bukti dari mahasiswa serupa belum cukup/);
@@ -218,7 +225,7 @@ test("Weak neighbor evidence falls back to BKT; ties and identical profiles stay
   assert.equal(alone([["analysis",true],["analysis",true],["debugging",true],["debugging",true],["completion",false]]).exercise.activity_type,"debugging");
   // An identical profile decides alone, so nothing is divided by zero.
   const exact=nearestStudents([.25,.2,.2,.2,.2,.5,1],"H01",others([["debugging",true,0],["debugging",false,0],["analysis",true],["analysis",true],["analysis",true]]).moments,5);
-  assert.deepEqual(neighborEvidence(exact,activityOf),{failing:1,activities:[{activity:"debugging",support:2,success:.5}]});
+  assert.deepEqual(neighborEvidence(exact,activityOf),{failing:1,activities:[{activity:"debugging",tried:2,support:1,success:.5}]});
   assert.deepEqual(neighborEvidence([],activityOf),{failing:0,activities:[]});
   assert.deepEqual(nearestStudents([.25,.2,.2,.2,.2,.5,1],"H02",others(five).moments,5),[],"another KC gives no evidence");
 });

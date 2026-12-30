@@ -135,7 +135,7 @@ export async function assignment(userId:string,exerciseId?:string,tx:DB=db,recId
    JOIN enrollments e ON e.user_id=r.user_id AND e.class_id=r.inputs->>'classId'
    JOIN classes c ON c.id=e.class_id AND c.mode=r.inputs->>'mode'
    JOIN current_pretests p ON p.user_id=r.user_id AND p.instrument_version=r.inputs->>'instrument_version'
-   WHERE r.user_id=$1 AND r.inputs->>'algorithm' IN ('guided-v2','guided-v3','fusion-v1') AND r.exercise_id IS NOT NULL
+   WHERE r.user_id=$1 AND r.inputs->>'algorithm' IN ('guided-v2','guided-v3','fusion-v1','fusion-v2') AND r.exercise_id IS NOT NULL
    AND ($2::text IS NULL OR r.exercise_id=$2) AND ($3::text IS NULL OR r.id=$3)
    ORDER BY r.created_at DESC,r.id DESC LIMIT 1`,[userId,exerciseId??null,recId??null]);
  return rows[0];

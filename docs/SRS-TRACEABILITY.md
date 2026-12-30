@@ -31,7 +31,7 @@ Panduan operasional: [Panduan Penggunaan](PANDUAN-PENGGUNAAN.md). SRS bagian 10.
 | FR-21 | Kesiapan KC dari prasyarat yang mencapai ambang penguasaan | BN ditunda sesuai rencana terbaru. Kode dan unit test BN disimpan tanpa memengaruhi pemilihan soal. |
 | FR-22 | Dua jawaban salah berturut-turut pada satu KC → materi KC sebelum soal berikutnya | Tersedia; batas `fusion.reviewAfter` dapat diubah admin. |
 | FR-23 | JSON model_params berversi, bktByKc, fusion + edge weight | API aktivasi versi diperiksa. |
-| FR-24 | KC siap pertama menurut kurikulum, tingkat soal dari BKT, jenis soal dari KNN latihan (`fusion-v1`), anti-pengulangan | Deterministik dan unit-tested; memakai BKT saja bila bukti tetangga kurang. |
+| FR-24 | KC siap pertama menurut kurikulum, tingkat soal dari BKT, jenis soal dari KNN latihan (`fusion-v2`), anti-pengulangan | Deterministik dan unit-tested; memakai BKT saja bila bukti tetangga kurang. |
 | FR-25 | Alasan rekomendasi Bahasa Indonesia | Tersedia di dasbor/hasil submit, log alasan disimpan. |
 | FR-26 | Pilihan materi/latihan bebas + selection attempt | Tersedia; identitas rekomendasi dicocokkan server. |
 | FR-27 | Control mengikuti urutan kurikulum dan ID latihan | Tersedia dan unit-tested; mode kelas dipilih sebelum studi. |

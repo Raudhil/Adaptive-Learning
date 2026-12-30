@@ -47,7 +47,7 @@ Target penerapan adalah PostgreSQL Supabase melalui `DATABASE_URL` dan driver `p
 3. **Menyesuaikan** — Gunakan penguasaan dan prasyarat untuk menentukan kebutuhan. Gunakan hasil tetangga untuk memilih soal, petunjuk atau remedial yang relevan. Simpan alasan dan gunakan BKT bila bukti tetangga tidak cukup.
 4. **Belajar** — Simpan hasil tindakan dan perbarui profil. Kalibrasi parameter BKT, pembaruan referensi model dan pengelompokan ulang bila diperlukan berlangsung offline dan berversi.
 
-**Perbedaan implementasi yang perlu dijaga.** Rekomendasi latihan memakai `fusion-v1`. BKT menentukan tingkat soal, KNN latihan menentukan jenis aktivitas, dan prasyarat 0,95 menentukan KC. BN ditunda dan tidak memengaruhi pemilihan soal. Pertahankan prasyarat kurikulum. Perlakukan penempatan pretest sebagai proses terpisah. Kelas simulasi memakai jawaban 300 mahasiswa buatan dari [simulasi H01](docs/knn-h01-simulasi.md) dan [H02–H05](docs/knn-html-simulasi.md) serta parameter `bkt-simulasi-v1`. Kelas nyata hanya memakai data pilot yang layak dan memakai BKT saja bila riwayat latihan pilot belum ada.
+**Perbedaan implementasi yang perlu dijaga.** Rekomendasi latihan memakai `fusion-v2`. BKT menentukan tingkat soal, KNN latihan menentukan jenis aktivitas, dan prasyarat 0,95 menentukan KC. BN ditunda dan tidak memengaruhi pemilihan soal. Pertahankan prasyarat kurikulum. Perlakukan penempatan pretest sebagai proses terpisah. Kelas simulasi memakai jawaban 300 mahasiswa buatan dari [simulasi H01](docs/knn-h01-simulasi.md) dan [H02–H05](docs/knn-html-simulasi.md) serta parameter `bkt-simulasi-v1`. Kelas nyata hanya memakai data pilot yang layak dan memakai BKT saja bila riwayat latihan pilot belum ada.
 
 ### Observasi dan fitur
 

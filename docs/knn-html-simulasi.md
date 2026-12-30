@@ -36,8 +36,8 @@ Kedua referensi memakai 300 mahasiswa yang sama, sehingga level awal dan riwayat
 2. Dari setiap mahasiswa diambil satu titik pada KC yang sama yang paling mirip. Kemiripan dihitung dengan jarak Euclidean pada tujuh fitur. Semua fitur berada pada rentang 0–1.
 3. Lima mahasiswa terdekat dipilih. Jika jarak sama, ID terkecil didahulukan.
 4. Hasil soal mereka berikutnya dikelompokkan menurut jenis aktivitas dengan bobot `1 / jarak`. Jika ada profil yang persis sama (jarak 0), hanya profil itu yang dipakai.
-5. BKT menentukan tingkat soal: mudah di bawah 0,50, sedang di bawah 0,80, selain itu sulit. Pada tingkat itu, sistem mendahulukan jenis yang didukung sedikitnya dua tetangga dengan hasil di atas 0,50.
-6. Jika tidak ada jenis yang memenuhi, BKT dan riwayat mahasiswa itu sendiri yang menentukan.
+5. BKT menentukan tingkat soal: mudah di bawah 0,50, sedang di bawah 0,80, selain itu sulit. Pada tingkat itu, sistem mendahulukan jenis yang berhasil bagi sedikitnya dua tetangga dengan hasil berbobot di atas 0,50.
+6. Jika tidak ada jenis yang memenuhi, atau soal baru jenis itu sudah habis pada tingkat tersebut, BKT dan riwayat mahasiswa itu sendiri yang menentukan.
 
 Aturan ini mengikuti [spesifikasi bagian 5–6](kc-html-spec.md#5-knn-untuk-personalisasi-latihan). Kodenya berada di [practice.ts](../src/lib/adaptive/practice.ts) dan [fusion.ts](../src/lib/adaptive/fusion.ts). Uji offline di [practice-knn.ts](../scripts/practice-knn.ts) menjalankan kode yang sama. Waktu relatif setiap soal adalah `durasi / (durasi + median)`.
 
@@ -91,11 +91,11 @@ Seluruh referensi berasal dari 300 mahasiswa. Mahasiswa validasi dan uji tidak p
 
 | k (1.000 mahasiswa validasi) | Cakupan | Ketepatan |
 |---:|---:|---:|
-| 3 | 16,9% | 52,4% |
-| 5 | 39,6% | 53,8% |
-| 7 | 56,1% | 54,5% |
-| 9 | 67,4% | 54,7% |
+| 3 | 10,9% | 52,4% |
+| 5 | 28,4% | 53,8% |
+| 7 | 44,6% | 54,5% |
+| 9 | 57,7% | 54,7% |
 
-Pada mahasiswa uji dengan `k=5`, cakupannya 39,8% dan ketepatannya 55,1%. Ketika soal yang dikerjakan kebetulan sesuai saran, 61,4% dijawab benar. Rata-rata semua soal berikutnya 57,5%. Sebagian selisihnya dapat berasal dari tingkat soal yang lebih sesuai.
+Pada mahasiswa uji dengan `k=5`, cakupannya 29,2% dan ketepatannya 55,1%. Dengan aturan lama `fusion-v1`, cakupannya 39,8%. Ketika soal yang dikerjakan kebetulan sesuai saran, 62,2% dijawab benar. Rata-rata semua soal berikutnya 57,5%. Sebagian selisihnya dapat berasal dari tingkat soal yang lebih sesuai.
 
 **Cara membacanya.** Data buatan tidak memuat pola khusus antara mahasiswa dan jenis soal, sehingga perkiraan tetangga hanya sedikit di atas tebakan. Angka ini membuktikan alurnya berjalan, bukan bahwa gabungan KNN dan BKT meningkatkan hasil belajar. Nilai `k` dan batas aturan perlu dipilih ulang dengan data pilot.

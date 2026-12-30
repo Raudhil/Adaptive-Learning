@@ -1,6 +1,6 @@
 # Spesifikasi KC HTML, penilaian, BKT, dan KNN
 
-**Versi kerja 1.1 · 30 Desember 2026 · Live Code Pemrograman Web Adaptif**
+**Versi kerja 1.2 · 31 Desember 2026 · Live Code Pemrograman Web Adaptif**
 
 Dokumen ini menjadi acuan pengembangan latihan HTML SIMPUS-Mini. **Diagram pembimbing menentukan peran algoritma selama latihan.** *Bayesian Knowledge Tracing* (BKT) melacak penguasaan tiap konsep. *K-Nearest Neighbors* (KNN) mencari mahasiswa dengan riwayat serupa. Sistem menggabungkan keduanya untuk memilih bantuan atau latihan berikutnya.
 
@@ -246,7 +246,7 @@ ID, nama, email, kode mentah, kelompok eksperimen, nilai posttest dan kolom `nex
 4. Hitung jarak Euclidean pada tujuh fitur berskala 0–1 dengan bobot fitur sama. Urutkan menurut jarak terkecil, lalu ID pseudonim stabil jika seri. Ambil k mahasiswa unik terdekat.
 5. Nilai awal `k=5` mengikuti contoh pada bahan pendamping hlm. 7. Bandingkan `k ∈ {3, 5, 7, 9}` pada validasi per mahasiswa. Abaikan kandidat yang tidak memiliki cukup referensi. Laporkan cakupan rekomendasi dan hasil validasi. Bekukan pilihan sebelum pengujian akhir.
 
-**Alasan memakai titik per KC.** Usulan awal meminta soal yang sama persis. Dengan 18 soal per KC, saran hanya muncul pada sekitar 24% keputusan simulasi. Pencocokan per KC dengan jenis aktivitas sebagai tindakan menaikkannya menjadi sekitar 40%. Cara ini juga sesuai dengan contoh pembimbing, yaitu menyarankan jenis latihan yang berhasil bagi mahasiswa serupa.
+**Alasan memakai titik per KC.** Usulan awal meminta soal yang sama persis. Dengan 18 soal per KC, saran hanya muncul pada sekitar 24% keputusan simulasi. Pencocokan per KC dengan jenis aktivitas sebagai tindakan menaikkannya menjadi sekitar 40%. Cara ini juga sesuai dengan contoh pembimbing, yaitu menyarankan jenis latihan yang berhasil bagi mahasiswa serupa. Kedua angka itu memakai aturan dukungan `fusion-v1`. Dengan aturan `fusion-v2` yang lebih ketat, saran muncul pada sekitar 29% keputusan.
 
 ```text
 d(x,z) = √(Σⱼ (xⱼ − zⱼ)²)       untuk dua profil dengan tujuh fitur
@@ -259,7 +259,7 @@ Tindakan `a` adalah jenis aktivitas soal berikutnya, misalnya melengkapi kode at
 
 ## 6. Penggabungan keputusan BKT dan KNN
 
-**Saat ini (`fusion-v1`).** BKT menentukan tingkat soal. KNN menentukan jenis aktivitas pada tingkat itu. Probabilitas penguasaan dan hasil tetangga tidak dijumlahkan menjadi skor penguasaan baru. Batas 0,50 dan 0,80 serta aturan dukungan di bawah ini merupakan nilai awal pengujian. Admin dapat mengubahnya pada bagian `fusion` di parameter model. Ambang penguasaan 0,95 mengikuti proyek.
+**Saat ini (`fusion-v2`).** BKT menentukan tingkat soal. KNN menentukan jenis aktivitas pada tingkat itu. Probabilitas penguasaan dan hasil tetangga tidak dijumlahkan menjadi skor penguasaan baru. Batas 0,50 dan 0,80 serta aturan dukungan di bawah ini merupakan nilai awal pengujian. Admin dapat mengubahnya pada bagian `fusion` di parameter model. Ambang penguasaan 0,95 mengikuti proyek.
 
 | Keadaan KC | Dari BKT | Dari KNN |
 |---|---|---|
@@ -268,19 +268,20 @@ Tindakan `a` adalah jenis aktivitas soal berikutnya, misalnya melengkapi kode at
 | Tinggi, `0,80 ≤ p < 0,95` | Soal sulit | Jenis soal menantang yang berhasil dikerjakan mahasiswa serupa. |
 | Dikuasai, `p ≥ 0,95` | KC selesai | Tidak dipakai. Pindah ke KC berikutnya yang siap atau akhiri latihan jika semua KC dikuasai. |
 
-1. Pada mode adaptif, H01–H05 mengikuti aturan yang sama. Ambil KC pertama menurut urutan katalog yang belum dikuasai, masih memiliki soal baru dan seluruh prasyarat HTML-nya mencapai 0,95. Untuk mode kontrol, ikuti urutan tetap.
+1. Pada mode adaptif, H01–H05 mengikuti aturan yang sama untuk semua level awal. Ambil KC pertama menurut urutan katalog yang belum dikuasai, masih memiliki soal baru dan seluruh prasyarat HTML-nya mencapai 0,95. Untuk mode kontrol, ikuti urutan tetap.
 2. Soal pertama setiap KC mengikuti level awal dari pretest. Setelah itu gunakan penggabungan ini. Pilih hanya soal yang belum pernah dinilai dengan kontrak penilaian aktif. Jika tingkat yang dibutuhkan habis, pilih tingkat terdekat. Jangan otomatis membuka solusi lengkap.
-3. Sarankan jenis aktivitas bila didukung sedikitnya dua tetangga berbobot positif dan `hasil(a) > 0,50`. Pilih hasil tertinggi, lalu dukungan terbanyak, lalu prediksi benar terdekat ke target konfigurasi, lalu ID soal.
-4. Jika profil belum lengkap, jumlah tetangga kurang dari k atau bukti tindakan tidak cukup, gunakan BKT dan riwayat sendiri. Pilih soal baru pada tingkat yang sesuai dengan prediksi benar terdekat ke target, lalu ID soal. Catat alasan tanpa mengklaim adanya dukungan tetangga.
+3. Sarankan jenis aktivitas bila sedikitnya dua tetangga berbobot positif **berhasil** pada jenis itu dan `hasil(a) > 0,50`. Satu keberhasilan tidak cukup, sekalipun berasal dari tetangga terdekat. Pilih hasil tertinggi, lalu tetangga berhasil terbanyak, lalu prediksi benar terdekat ke target konfigurasi, lalu ID soal.
+4. Jika profil belum lengkap, jumlah tetangga kurang dari k atau bukti tindakan tidak cukup, gunakan BKT dan riwayat sendiri. Lakukan hal yang sama jika soal baru dari jenis yang disarankan sudah habis pada tingkat itu. Pilih soal baru pada tingkat yang sesuai dengan prediksi benar terdekat ke target, lalu ID soal. Bedakan kedua alasan itu pada layar dan catatan: bukti belum cukup, atau soal jenis yang disarankan sudah habis.
 5. Tampilkan materi KC sebelum soal berikutnya jika dua jawaban terakhir pada KC itu salah. Arahan ini berasal dari Bimbingan 5. Tampilkan juga jika penguasaan rendah, jawaban terakhir salah dan bobot tetangga yang gagal lebih dari 0,50. Materi tidak menutup latihan dan tidak mengubah BKT.
 6. Jika soal baru suatu KC habis sebelum 0,95, catat status belum mencapai penguasaan dan lanjutkan ke KC lain yang siap. Jika tidak ada, arahkan mahasiswa untuk membahasnya bersama dosen. Jangan memaksa penguasaan menjadi 0,95 atau mengulang soal lama untuk menaikkan BKT.
 
-**Contoh keputusan.** Penguasaan H01 seorang mahasiswa menjadi 0,25 setelah jawaban salah, sehingga BKT meminta soal mudah. Empat dari lima tetangga berjarak sama juga baru saja gagal, sehingga materi H01 ditampilkan. Pada soal berikutnya, tiga tetangga mengerjakan analisis kode dengan hasil 1, 1, 0. Dua lainnya melengkapi kode dengan hasil 1, 0. Sistem memilih soal analisis tingkat mudah dengan bukti 2/3. Penguasaan H01 tetap 0,25 sampai ada observasi valid baru.
+**Contoh keputusan.** Penguasaan H01 seorang mahasiswa menjadi 0,25 setelah jawaban salah, sehingga BKT meminta soal mudah. Empat dari lima tetangga berjarak sama juga baru saja gagal, sehingga materi H01 ditampilkan. Pada soal berikutnya, tiga tetangga mengerjakan analisis kode dengan hasil 1, 1, 0. Dua lainnya melengkapi kode dengan hasil 1, 0. Sistem memilih soal analisis tingkat mudah karena dua dari tiga tetangga berhasil. Melengkapi kode tidak disarankan karena hanya satu tetangga yang berhasil. Penguasaan H01 tetap 0,25 sampai ada observasi valid baru.
 
-**Perlu keputusan pembimbing.** Tiga hal dari Bimbingan 5 belum diterapkan.
+**Perubahan dari `fusion-v1`.** Versi sebelumnya menghitung dua tetangga yang pernah mengerjakan suatu jenis, termasuk yang gagal. Versi itu juga menulis bukti belum cukup ketika soal jenis yang disarankan sudah habis. Rekomendasi lama tetap tersimpan dengan versinya dan soalnya tetap dapat dibuka.
+
+**Perlu keputusan pembimbing.** Dua hal dari Bimbingan 5 belum diterapkan.
 
 - **Batas soal per KC.** Bimbingan memberi contoh enam soal. Mahasiswa yang berhenti sebelum 0,95 tidak akan memenuhi prasyarat KC berikutnya, sehingga perlu diputuskan apa yang terjadi setelah batas tercapai.
-- **Mahasiswa mahir.** Bimbingan menyebut pengecualian prasyarat. Saat ini mahasiswa mahir tetap harus menguasai prasyarat, dengan penguasaan awal 0,75 agar lebih cepat selesai.
 - **Level menengah.** Bimbingan menyebut penguasaan awal 0,50 untuk KC dasar dan 0,30 untuk KC lanjutan. Pembagian dasar dan lanjutan untuk H01–H05 belum ditetapkan, sehingga semua KC memakai 0,50.
 
 ## 7. Pencatatan dan kriteria penerimaan
