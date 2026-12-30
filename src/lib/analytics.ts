@@ -2,6 +2,7 @@ import { db } from "./db";
 import { getConfig, getKCs } from "./content";
 import { HttpError } from "./auth";
 import { managedClass } from "./pilot";
+import { withReadiness } from "./adaptive/prerequisites";
 import type { User } from "./types";
 import { ACTIVE_MODULES, CURRICULUM_VERSION, PRETEST_INSTRUMENT_VERSION } from "./curriculum";
 
@@ -41,5 +42,5 @@ export async function studentDetail(user:User,classId:string,studentId:string,pa
   db.query("SELECT l.*,r.title AS rubric_title,r.criteria FROM pilot_labels l JOIN pilot_rubrics r ON r.version=l.rubric_version WHERE l.user_id=$1 AND l.class_id=$2 ORDER BY l.created_at DESC,l.id DESC LIMIT 10",[studentId,classId]),
   getKCs(),getConfig(),
  ]);
- return {course,student,pretest:pretests[0]??null,attempts,totals:totals[0],states:states.filter(s=>nodes.some(k=>k.id===s.kc_id)),history,recommendations,labels,nodes,page,hasNext:page*10<totals[0].attempts,masteryThreshold:config.values.masteryThreshold,readinessThreshold:config.values.readinessThreshold};
+ return {course,student,pretest:pretests[0]??null,attempts,totals:totals[0],states:withReadiness(nodes,states),history,recommendations,labels,nodes,page,hasNext:page*10<totals[0].attempts,masteryThreshold:config.values.masteryThreshold};
 }

@@ -20,7 +20,7 @@ export function classify(features: number[], training: TrainingRow[], k: number,
   return {label, neighbors, method:"distance-weighted-knn"};
 }
 /** Stratified deterministic CV. Bounds are fixed, never fitted on held-out students. */
-export function selectK(rows: TrainingRow[], candidates = [3,5,7], folds = 5) {
+export function selectK(rows: TrainingRow[], candidates = [3,5,7,9], folds = 5) {
   if (rows.length < 10 || labels.some(l => rows.filter(r=>r.label===l).length < 2)) throw new Error("CV memerlukan â‰¥10 siswa dan â‰¥2 contoh setiap label.");
   const buckets: TrainingRow[][] = Array.from({length:folds},()=>[]);
   for (const label of labels) rows.filter(r=>r.label===label).sort((a,b)=>a.id.localeCompare(b.id)).forEach((r,i)=>buckets[i%folds].push(r));

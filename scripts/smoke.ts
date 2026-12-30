@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { hash } from "bcryptjs";
 import { mkdir,writeFile } from "node:fs/promises";
 import { db,closeDB } from "../src/lib/db";
-import { verifyUI,verifyContentUI } from "./verify-ui";
+import { verifyUI,verifyContentUI,verifyReviewUI } from "./verify-ui";
 import { pretestQuestions,defaultConfig,seedSolutions,seedExercises } from "../src/lib/seed-data";
 const origin="http://localhost:3107";
 const password=randomBytes(20).toString("hex");
@@ -27,6 +27,8 @@ async function reachKC(role:string,kc:string){
   const next=await call(role,"recommendation");
   const task=seedExercises.find(e=>e.id===next.exercise_id);
   assert.ok(task && !next.repeat,JSON.stringify(next));
+  const {states,masteryThreshold}=await call(role,"mastery");
+  assert.ok(states.find((s:any)=>s.kc_id===next.kc_id).p_learned<masteryThreshold,`${next.kc_id} is already mastered`);
   await call(role,`drafts?exercise_id=${task.id}`);
   await call(role,"attempts","POST",{exercise_id:task.id,code:seedSolutions[task.id],tests_result:task.tests.map(t=>({id:t.id,passed:true})),selection:"recommended",recommendation_id:next.id});
  }
@@ -109,6 +111,7 @@ async function main(){
  assert.equal((await call("student","exercises")).length,1);
  await call("student","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer])),times:[10],experience:3,prerequisite:null},409);
  const mastery=await call("student","mastery");assert.equal(mastery.states.length,5);
+ const state=(kc:string)=>mastery.states.find((s:any)=>s.kc_id===kc);assert.equal(state("H02").readiness,state("H01").p_learned);assert.equal(state("H01").readiness,1);
  const ex=(await call("student","exercises"))[0];
  const draft=await call("student",`drafts?exercise_id=${ex.id}`);assert.ok(draft.code);
  await call("student","drafts","PUT",{exercise_id:ex.id,code:ex.starter_code});
@@ -153,12 +156,26 @@ async function main(){
  const today=new Date().toISOString().slice(0,10),query=`export?class_id=${course.id}&from=${today}&to=${today}`;
  const csv=await call("researcher",query);assert.ok(csv.includes("participant"));assert.ok(!csv.includes("student@smoke.test"));assert.ok(!csv.includes("Mahasiswa Uji"));assert.ok(csv.split("\r\n").length>1);
  assert.ok(csv.includes("evaluation_0_100"));assert.ok(csv.includes("h05-60-20-20-v3"));assert.ok(csv.includes("h05-criteria-v3"));
- for(const kind of ["pretest","recommendations"]){const exportCsv=await call("researcher",query+"&kind="+kind);assert.ok(exportCsv.split("\r\n").length>1);assert.ok(!exportCsv.includes("student@smoke.test"));}
+ for(const kind of ["pretest","recommendations"]){const exportCsv=await call("researcher",query+"&kind="+kind);assert.ok(exportCsv.split("\r\n").length>1);assert.ok(!exportCsv.includes("student@smoke.test"));assert.ok(!exportCsv.includes("sim-h01-"),"neighbor identities stay out of "+kind);if(kind==="recommendations")assert.ok(exportCsv.includes("fusion-v1"));}
  await call("student","consent","PUT",{consent:false});assert.equal((await call("researcher",query)).split("\r\n").length,1);
  for(const [role,pages] of Object.entries({student:["/dashboard","/learn","/learn/H01","/exercise/simpus-h01-1-v3","/pretest"],lecturer:["/classes","/content"],admin:["/settings"],researcher:["/research"]}))for(const p of pages){const r=await fetch(origin+p,{headers:{Cookie:cookies[role]},redirect:"manual"});assert.equal(r.status,200,`${role} ${p}`);const html=await r.text();assert.ok(!html.includes('"digest":"'),`SSR error ${p}`);}
  const worker=await fetch(origin+"/sandbox-worker.js");assert.ok(worker.headers.get("content-security-policy")?.includes("connect-src 'none'"));
  await call("browserStudent","auth/register","POST",{email:"browser@smoke.test",name:"Browser Fixture",password,role:"student",consent:false},201);
  await call("browserStudent","classes/join","POST",{code:course.join_code});
+ // Two wrong answers in a row lead back to the KC material instead of straight to another exercise.
+ await call("stuckStudent","auth/register","POST",{email:"stuck@smoke.test",name:"Stuck Fixture",password,role:"student",consent:false},201);
+ await call("stuckStudent","classes/join","POST",{code:course.join_code});
+ let stuck=(await call("stuckStudent","pretest","POST",{answers:Object.fromEntries(pretestQuestions.map(q=>[q.id,(q.answer+1)%4])),times:[10],experience:1,prerequisite:null})).next;
+ for(let n=0;n<2;n++){
+  const task=seedExercises.find(e=>e.id===stuck.exercise_id)!;
+  await call("stuckStudent",`drafts?exercise_id=${task.id}`);
+  const html=task.analysis?Array.from(seedSolutions[task.id].html,letter=>letter==="A"?"B":"A").join(""):"";
+  const result=await call("stuckStudent","attempts","POST",{exercise_id:task.id,code:{html,css:"",js:""},tests_result:task.tests.map(t=>({id:t.id,passed:false})),selection:"recommended",recommendation_id:stuck.id});
+  assert.equal(result.passed,false);assert.ok(!JSON.stringify(result).includes("sim-h01-"),"neighbors stay on the server");
+  stuck=result.next;
+ }
+ assert.deepEqual(stuck.materials.map((m:any)=>m.type),["text","code"]);assert.equal(seedExercises.find(e=>e.id===stuck.exercise_id)!.difficulty,.3);
+ await verifyReviewUI(origin,cookies.stuckStudent);
  await verifyContentUI(origin,cookies.lecturer);
  await verifyUI(origin,cookies.browserStudent,kc=>reachKC("browserStudent",kc));
  await call("browserStudent","drafts?exercise_id=simpus-c01-1-v1","GET",undefined,404);

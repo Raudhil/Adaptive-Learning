@@ -4,10 +4,13 @@ import {updateBKT} from "../src/lib/adaptive/bkt";
 import {gradeHtml} from "../src/lib/assessment/grade-html";
 import {h01Tasks} from "../src/lib/assessment/h01-tasks";
 import {htmlExercises} from "../src/lib/assessment/html-exercises";
-import {defaultConfig} from "../src/lib/seed-data";
 import type {CodeAssessment,Exercise} from "../src/lib/types";
 import {clamp,seed,simulationRandom,simulatedCohort,type Profile} from "../src/lib/adaptive/simulated-pretest";
 export {seed};
+
+/** Settings in use when this dummy practice was collected. Later calibration never rewrites the collected data. */
+export const collection={k:3,minTraining:15,masteryThreshold:.95,bkt:{initial:.2,learn:.15,guess:.2,slip:.1},
+  initialByLevel:{pemula:.2,menengah:.5,mahir:.8}};
 
 export const bank=htmlExercises.filter(ex=>ex.kcs[0].id==="H01");
 export type Variant={id:string; exercise:string; html:string; grade:CodeAssessment};
@@ -81,8 +84,8 @@ export function simulation(count:number,initialSeed=seed) {
   function trajectory(profile:Profile) {
     const {reference,split,ability,weakArea}=profile;
     // Leave self out of the reference set. No future answer contributes to a pretest feature.
-    const initial=classify(reference.features,demo.filter(row=>row.id!==reference.id),defaultConfig.k,defaultConfig.minTraining);
-    let p=defaultConfig.initialByLevel[initial.label],errors=0,seconds=0;
+    const initial=classify(reference.features,demo.filter(row=>row.id!==reference.id),collection.k,collection.minTraining);
+    let p=collection.initialByLevel[initial.label],errors=0,seconds=0;
     const remaining=originalTasks.slice();
     return bank.map((_,index)=>{
       if(index===originalTasks.length)remaining.push(...bank.slice(index));
@@ -102,7 +105,7 @@ export function simulation(count:number,initialSeed=seed) {
       const passed=correctness.score===1;
       const observed=passed&&hints<ex.hints.length;
       const before=p;
-      p=updateBKT(before,observed,defaultConfig.bkt,1);
+      p=updateBKT(before,observed,collection.bkt,1);
       seconds+=duration;
       if(!observed)errors++;
       const indicators=grade.components.flatMap(c=>c.indicators);
@@ -113,7 +116,7 @@ export function simulation(count:number,initialSeed=seed) {
         student_id:reference.id,split,kc_id:"H01",step:index+1,exercise_id:ex.id,activity_type:ex.activity_type!,difficulty:ex.difficulty,
         variant_id:id,initial_level:initial.label,p_before:round(before),p_after:round(p),
         duration_s:duration,hints_used:hints,hint_norm:round(hints/ex.hints.length),
-        passed:Number(passed),observed_correct:Number(observed),mastered:Number(p>=defaultConfig.masteryThreshold),
+        passed:Number(passed),observed_correct:Number(observed),mastered:Number(p>=collection.masteryThreshold),
         error_rate:round(errors/(index+1)),avg_time_s:round(seconds/(index+1)),avg_time_norm:round(seconds/(index+1)/1200),
         ...scores,correctness:correctness.score,efficiency:efficiency?.score,quality:quality?.score,total:grade.total,
         criteria_version:grade.criteria_version,checks,

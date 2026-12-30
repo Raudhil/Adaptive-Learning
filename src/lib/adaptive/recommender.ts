@@ -1,42 +1,38 @@
 import type { Exercise, KC, Level, ModelConfig } from "../types";
 import { predictCorrect } from "./bkt";
-import { diagnose } from "./bayes-net";
+import { fuse, levelName } from "./fusion";
+import { prerequisiteReadiness } from "./prerequisites";
+import type { PracticeReference, PracticeStep } from "./practice";
 export type RecommendationInput = {
-  nodes: KC[]; exercises: Exercise[]; mastery: Record<string,number>; readiness: Record<string,number>;
-  posterior: Record<string,number>; config: ModelConfig; mode: "adaptive"|"control";
+  nodes: KC[]; exercises: Exercise[]; mastery: Record<string,number>;
+  config: ModelConfig; mode: "adaptive"|"control";
   requestedKc?: string; initialLevel?: Level;
-  recent: string[]; attempted: string[]; failures: Record<string,number>;
+  recent: string[]; attempted: string[];
+  /** Own first valid answers, and the reference students for practice KNN. Without a reference BKT decides alone. */
+  steps?: PracticeStep[]; reference?: PracticeReference;
 };
 export function recommend(input: RecommendationInput) {
-  const {nodes,exercises:catalog,mastery,readiness,posterior,config,mode,recent,attempted,failures}=input;
+  const {nodes,exercises:catalog,mastery,config,mode,recent,attempted}=input;
   const exercises=catalog.filter(e=>e.assessment_ready!==false&&e.kcs.every(k=>nodes.some(n=>n.id===k.id&&n.assessment_ready!==false)));
  const ordered=[...nodes].sort((a,b)=>a.position-b.position||(mastery[a.id]??0)-(mastery[b.id]??0)||a.id.localeCompare(b.id));
-  let target: KC|undefined, remedial=false;
-  if (mode==="control") target=ordered.find(k=>exercises.some(e=>e.kcs.some(x=>x.id===k.id)&&!attempted.includes(e.id)));
-  else {
-    const failed=ordered.find(k=>(failures[k.id]??0)>=config.failureThreshold && (mastery[k.id]??0)<config.masteryThreshold);
-    const weak=failed&&diagnose(failed,posterior);
-    if (weak && (mastery[weak]??0)<config.masteryThreshold && exercises.some(e=>e.kcs.some(k=>k.id===weak))) {
-      target=nodes.find(k=>k.id===weak); remedial=true;
-    }
-    target ??= ordered.find(k=>(mastery[k.id]??0)<config.masteryThreshold && (readiness[k.id]??0)>=config.readinessThreshold && exercises.some(e=>e.kcs.some(x=>x.id===k.id)));
-    if (!target) {
-      const blocked=ordered.find(k=>(mastery[k.id]??0)<config.masteryThreshold);
-      const weak=blocked&&diagnose(blocked,posterior);
-      target=ordered.find(k=>k.id===weak&&exercises.some(e=>e.kcs.some(x=>x.id===k.id))) ?? ordered.find(k=>!k.prerequisites.length&&(mastery[k.id]??0)<config.masteryThreshold&&exercises.some(e=>e.kcs.some(x=>x.id===k.id)));
-      remedial=!!target;
-    }
-  }
+  const readiness=prerequisiteReadiness(nodes,mastery);
+  const mastered=(k:KC)=>(mastery[k.id]??0)>=config.masteryThreshold;
+  const ready=(k:KC)=>readiness[k.id]>=config.masteryThreshold;
+  const hasNew=(k:KC)=>exercises.some(e=>e.kcs.some(x=>x.id===k.id)&&!attempted.includes(e.id));
+  // One rule for every KC: open once its prerequisites are mastered, done when mastered or out of new exercises.
+  let target=ordered.find(k=>hasNew(k)&&(mode==="control"||!mastered(k)&&ready(k)));
   if(input.requestedKc && target?.id!==input.requestedKc){
     const requested=nodes.find(n=>n.id===input.requestedKc);
     if(!requested || !exercises.some(e=>e.kcs.some(k=>k.id===requested.id)))
       return {kc_id:null,exercise_id:null,reason:"Latihan untuk konsep ini belum tersedia.",predicted:null,repeat:false};
-    if(mode==="control" || (readiness[requested.id]??0)<config.readinessThreshold)
+    if(mode==="control" || !ready(requested))
       return {kc_id:null,exercise_id:null,reason:mode==="control"?(target?`Ikuti urutan kelas dari ${target.id} terlebih dahulu.`:"Seluruh latihan kelas telah selesai."):`Prasyarat belum siap. Pelajari ${requested.prerequisites.map(p=>p.id).join(", ")} terlebih dahulu.`,predicted:null,repeat:false};
     target=requested;
-    remedial=false;
   }
-  if (!target) return {kc_id:null, exercise_id:null, reason:mode==="control"?"Seluruh latihan pada urutan kelas telah dikerjakan.":"Tidak ada latihan baru yang sesuai. Periksa penguasaan dan materi bersama dosen.", predicted:null, repeat:false};
+  if (!target) {
+    const unfinished=ordered.filter(k=>!mastered(k)&&ready(k)).map(k=>k.id).join(", ");
+    return {kc_id:null, exercise_id:null, reason:mode==="control"?"Seluruh latihan pada urutan kelas telah dikerjakan.":unfinished?`Soal baru ${unfinished} sudah habis, tetapi penguasaannya belum ${Math.round(config.masteryThreshold*100)}%. Bahas konsep ini bersama dosen sebelum melanjutkan.`:"Semua konsep sudah dikuasai. Kamu tetap bisa mengulang latihan dari halaman materi.", predicted:null, repeat:false};
+  }
   const available=exercises.filter(e=>e.kcs.some(k=>k.id===target!.id));
   const fresh=available.filter(e=>!recent.includes(e.id)&&!attempted.includes(e.id));
   const notRecent=available.filter(e=>!recent.includes(e.id));
@@ -48,15 +44,20 @@ export function recommend(input: RecommendationInput) {
     return 1/(1+Math.exp(-(Math.log(bounded/(1-bounded))-2*(e.difficulty-0.5))));
   }
   const initialLevel=mode==="adaptive" && !available.some(e=>attempted.includes(e.id)) ? input.initialLevel : undefined;
-  const distance=(e:Exercise)=>initialLevel
-    ? Math.abs(e.difficulty-({pemula:.3,menengah:.5,mahir:.7})[initialLevel])
-    : Math.abs(prediction(e)-config.targetCorrect);
+  const fit=(e:Exercise)=>Math.abs(prediction(e)-config.targetCorrect);
+  if(mode==="adaptive" && !initialLevel && fresh.length){
+    const {exercise,reason,review,audit}=fuse({kc:target,mastery,config,exercises:fresh,steps:input.steps??[],reference:input.reference,fit,
+      activityOf:id=>catalog.find(e=>e.id===id)?.activity_type});
+    return {kc_id:target.id,exercise_id:exercise.id,predicted:prediction(exercise),repeat:false,reason,review,fusion:audit};
+  }
+  const distance=(e:Exercise)=>initialLevel ? Math.abs(e.difficulty-({pemula:.3,menengah:.5,mahir:.7})[initialLevel]) : fit(e);
   choices.sort((a,b)=>(mode==="control"?0:distance(a)-distance(b))||a.id.localeCompare(b.id,"en",{numeric:true}));
   const exercise=choices[0];
   if(initialLevel && exercise){
-    const difficulty=exercise.difficulty<.4?"mudah":exercise.difficulty<.6?"sedang":"sulit";
     return {kc_id:target.id,exercise_id:exercise.id,predicted:prediction(exercise),repeat:false,
-      reason:`Profil awal KNN dari pretest kamu adalah ${initialLevel}. Latihan pertama ${target.id} dimulai dari tingkat ${difficulty}.`};
+      reason:`Profil awal KNN dari pretest kamu adalah ${initialLevel}. Latihan pertama ${target.id} dimulai dari tingkat ${levelName(exercise.difficulty)}.`};
   }
-  return {kc_id:target.id,exercise_id:exercise?.id??null,predicted:exercise?prediction(exercise):null,repeat:!!exercise&&attempted.includes(exercise.id),reason:mode==="control"?`Kelas kontrol mengikuti urutan tetap: ${target.name}.`:remedial?`Perkuat ${target.name} sebagai prasyarat sebelum melanjutkan.`:`Latihan ${target.name} dipilih sesuai penguasaan dan riwayat latihanmu.`};
+  // Only a student who asks for a finished KC gets an old exercise again.
+  const repeat=!!exercise&&attempted.includes(exercise.id);
+  return {kc_id:target.id,exercise_id:exercise?.id??null,predicted:exercise?prediction(exercise):null,repeat,reason:mode==="control"?`Kelas kontrol mengikuti urutan tetap: ${target.name}.`:`Semua soal ${target.name} sudah pernah dikerjakan. Soal ini untuk mengulang dan tidak mengubah penguasaan.`};
 }

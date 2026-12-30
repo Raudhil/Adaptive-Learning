@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 process.env.LOCAL_DB_PATH=path.join(process.cwd(),".tmp","pilot-test-"+randomUUID(),"postgres");
 process.env.DATABASE_URL="";
 import { db,transaction,closeDB,json } from "../src/lib/db";
-import { labelPilot,pilotDataset,validateTraining,effectiveTraining,managedClass } from "../src/lib/pilot";
+import { labelPilot,pilotDataset,pilotPractice,validateTraining,effectiveTraining,managedClass } from "../src/lib/pilot";
 import { classify } from "../src/lib/adaptive/knn";
 import { configSchema } from "../src/lib/validation";
 import { defaultConfig,PRETEST_INSTRUMENT_VERSION } from "../src/lib/seed-data";
@@ -51,6 +51,22 @@ test("pilot provenance: approved rubrics, owner access, cohort isolation, immuta
   await assert.rejects(()=>transaction(tx=>validateTraining([...real.training,...sim.training],tx)),/simulasi dan data nyata/);
   await assert.rejects(()=>transaction(tx=>validateTraining([{...real.training[0],features:new Array(4).fill(0)}],tx)),/fitur\/label tidak sesuai/);
   await assert.rejects(()=>transaction(tx=>validateTraining([...real.training,{...real.training[0],id:first.id,pilot_label_id:first.id,label:"pemula"}],tx)),/Satu peserta/);
+  // Practice answers of the same participants guide the next exercise, up to the moment the model was activated.
+  await db.query("INSERT INTO knowledge_components(id,code,name,module,position) VALUES('H01','H01','Struktur','HTML',0)");
+  for(const [i,[correct,when]] of ([[false,"now()-interval '3 hours'"],[true,"now()-interval '2 hours'"],[true,"now()+interval '1 hour'"]] as const).entries()){
+   await db.query("INSERT INTO exercises(id,title,instructions,starter_code,difficulty,hints) VALUES($1,$1,'Uji','{}',.3,'[]')",["task-"+i]);
+   await db.query(`INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,created_at) VALUES($1,'real',$1,'{}',$2,'[]',0,90000,true,'recommended',${when})`,["task-"+i,correct]);
+   await db.query(`INSERT INTO mastery_log(id,user_id,kc_id,attempt_id,p_before,p_after,predicted_correct,observed_correct,param_version,created_at) VALUES($1,'real','H01',$1,.2,.3,.4,$2,'test',${when})`,["task-"+i,correct]);
+  }
+  const now=new Date().toISOString(),yesterday=new Date(Date.now()-36e5*20).toISOString();
+  assert.deepEqual(await pilotPractice(real.training,now,db),[{id:second.id,level:"mahir",steps:[
+   {kc_id:"H01",exercise_id:"task-0",correct:false,seconds:90},{kc_id:"H01",exercise_id:"task-1",correct:true,seconds:90}]}]);
+  assert.deepEqual(await pilotPractice(real.training,yesterday,db),[]);
+  assert.deepEqual(await pilotPractice([{...real.training[0],pilot_label_id:undefined}],now,db),[],"a manual reference has no practice history");
+  assert.equal((await transaction(tx=>effectiveTraining(real.training,tx,"sim"))).length,1);
+  assert.equal((await transaction(tx=>effectiveTraining(real.training,tx,"real"))).length,0,"a participant is never compared with themselves");
+  await db.query("UPDATE users SET consent_at=now()-interval '150 minutes' WHERE id='real'");
+  assert.deepEqual((await pilotPractice(real.training,now,db))[0].steps.map(s=>s.exercise_id),["task-1"],"answers given before consent stay out");
   await db.query("UPDATE users SET consent_at=null WHERE id='real'");
   assert.equal((await pilotDataset("real")).training.length,0);
   assert.equal((await transaction(tx=>effectiveTraining(real.training,tx))).length,0);

@@ -15,8 +15,8 @@ export async function getMaterials(tx:DB=db) {
  const ids=(await getKCs(tx)).map(k=>k.id);
  return (await tx.query("SELECT * FROM materials WHERE kc_id=ANY($1::text[]) ORDER BY kc_id,title",[ids])).rows;
 }
-export async function getConfig(tx:DB=db):Promise<{version:string;values:ModelConfig}> {
- const {rows}=await tx.query("SELECT version,values FROM model_params WHERE active=true");
+export async function getConfig(tx:DB=db):Promise<{version:string;values:ModelConfig;created_at:string}> {
+ const {rows}=await tx.query("SELECT version,values,created_at FROM model_params WHERE active=true");
  if (!rows[0]) throw new Error("Basis data belum diisi. Jalankan npm run db:seed.");
- return rows[0] as {version:string;values:ModelConfig};
+ return rows[0] as {version:string;values:ModelConfig;created_at:string};
 }

@@ -5,22 +5,18 @@ import {gradeHtml} from "../src/lib/assessment/grade-html";
 import {HTML_KC_DEFINITIONS,HTML_KC_IDS,type HtmlKCId} from "../src/lib/assessment/html-criteria";
 import {htmlExercises} from "../src/lib/assessment/html-exercises";
 import {HTML_TASK_CONTRACTS} from "../src/lib/assessment/html-rubrics";
-import {defaultConfig} from "../src/lib/seed-data";
 import type {ActivityType,CodeAssessment,Exercise,Level} from "../src/lib/types";
-import {seed,simulation as h01Simulation} from "./h01-simulation";
+import {collection,seed,simulation as h01Simulation} from "./h01-simulation";
 import {mistakesFor,styles} from "./html-mistakes";
-export {seed};
+export {collection,seed};
 
 export const banks=Object.fromEntries(HTML_KC_IDS.map(kc=>[kc,htmlExercises.filter(ex=>ex.kcs[0].id===kc)
   .sort((a,b)=>a.id.localeCompare(b.id,"en",{numeric:true}))])) as Record<HtmlKCId,Exercise[]>;
-/** Seven features in the order of docs/kc-html-spec.md section 5.2, all between 0 and 1. */
-export const practiceFeatures=[...HTML_KC_IDS.map(kc=>"P_"+kc),"avg_time_rel","error_rate"];
-export const featureVersion="practice-7f-v1";
 
 export type Variant={id:string; exercise:Exercise; html:string; notes:string[]; grade:CodeAssessment};
 export type Step={exercise:Exercise; variant?:Variant; duration:number; hints:number; before:number; after:number; observed:0|1};
 export type History={profile:Profile; level:Level; steps:Record<HtmlKCId,Step[]>};
-const mastered=(p:number)=>p>=defaultConfig.masteryThreshold;
+const mastered=(p:number)=>p>=collection.masteryThreshold;
 
 // Assumptions, not estimates: writing from an empty editor is a little harder, reading code a little easier.
 const effort:Record<ActivityType,number>={completion:-.05,modification:0,restructuring:0,debugging:.03,from_scratch:.07,analysis:-.05};
@@ -104,7 +100,7 @@ export function simulateHtml(count:number,initialSeed=seed) {
       const result=answer(exercise,risk,profile.weakArea,hints,rng);
       const observed=Number(result.grade.components[0].score===1&&hints<exercise.hints.length) as 0|1;
       const before=p;
-      p=updateBKT(before,observed===1,defaultConfig.bkt,1);
+      p=updateBKT(before,observed===1,collection.bkt,1);
       steps.push({exercise,variant:result,duration,hints,before,after:p,observed});
     }
     return steps;
@@ -116,7 +112,7 @@ export function simulateHtml(count:number,initialSeed=seed) {
     const first=h01.trajectory(profile), level=first[0].initial_level;
     const steps={H01:first.map((row):Step=>({exercise:byId.get(row.exercise_id)!,duration:row.duration_s,hints:row.hints_used,
       before:row.p_before,after:row.p_after,observed:row.observed_correct as 0|1}))} as History["steps"];
-    for(const kc of HTML_KC_IDS.slice(1))steps[kc]=practise(kc,profile,defaultConfig.initialByLevel[level]);
+    for(const kc of HTML_KC_IDS.slice(1))steps[kc]=practise(kc,profile,collection.initialByLevel[level]);
     return {profile,level,steps};
   }
   return {...h01,history,evidence:variants};
@@ -142,7 +138,7 @@ export type Point={student_id:string; split:Profile["split"]; kc:HtmlKCId; index
   features:number[]; prerequisites:boolean; decision:boolean};
 /** Profile right after each valid first attempt. It never contains anything from a later step. */
 export function points({profile,level,steps}:History,medians:Record<string,number>):Point[] {
-  const mastery=Object.fromEntries(HTML_KC_IDS.map(kc=>[kc,defaultConfig.initialByLevel[level]]));
+  const mastery=Object.fromEntries(HTML_KC_IDS.map(kc=>[kc,collection.initialByLevel[level]]));
   const result:Point[]=[];
   for(const kc of HTML_KC_IDS){
     const prerequisites=HTML_KC_DEFINITIONS[kc].prerequisites.every(p=>mastered(mastery[p]));
@@ -161,3 +157,23 @@ export function points({profile,level,steps}:History,medians:Record<string,numbe
   }
   return result;
 }
+
+/**
+ * Practice of the cold start reference students as src/lib/adaptive/simulated-practice.json stores it. The answers stay raw,
+ * so the app can recompute every profile with its active BKT parameters.
+ * "3+259 16-120" means exercise 3 correct in 259 seconds, then exercise 16 wrong in 120 seconds.
+ */
+export function rawPractice(sim:ReturnType<typeof simulateHtml>,histories:History[]) {
+  const byId=new Map(histories.map(h=>[h.profile.reference.id,h]));
+  const number=new Map(Object.values(banks).flatMap(bank=>bank.map((ex,i)=>[ex.id,i+1] as const)));
+  return {data_kind:"simulation",seed,
+    exercises:Object.fromEntries(HTML_KC_IDS.map(kc=>[kc,banks[kc].map(ex=>ex.id)])),
+    students:sim.demo.map(({id})=>{
+      const {level,steps}=byId.get(id)!;
+      return {id,level,...Object.fromEntries(HTML_KC_IDS.map(kc=>[kc,
+        steps[kc].map(s=>number.get(s.exercise.id)+(s.observed?"+":"-")+s.duration).join(" ")]))};
+    })};
+}
+/** One student per line keeps the file readable and its history reviewable. */
+export const rawPracticeText=({students,...head}:ReturnType<typeof rawPractice>)=>
+  JSON.stringify(head).slice(0,-1)+',"students":[\n'+students.map(row=>JSON.stringify(row)).join(",\n")+"\n]}\n";

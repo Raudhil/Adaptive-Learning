@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {closeSync,copyFileSync,mkdirSync,openSync,writeFileSync,writeSync} from "node:fs";
 import {join} from "node:path";
-import {simulation,bank,practiceFeatures,indicatorKeys,nearestExample,seed,type Attempt} from "./h01-simulation";
+import {simulation,bank,collection,practiceFeatures,indicatorKeys,nearestExample,seed,type Attempt} from "./h01-simulation";
 import {defaultConfig,pretestQuestions} from "../src/lib/seed-data";
 import {configSchema,trainingSchema} from "../src/lib/validation";
 import {defaultHtmlRubric,getHtmlComponents} from "../src/lib/assessment/html-rubrics";
@@ -121,8 +121,8 @@ try {
 json("ringkasan.json",{data_kind:"simulation",seed,totals,uniqueAnswers:variants.size,splits,labels,perExercise,
   analysisRubric:{version:"h01-analysis-v1",pointsPerAnswer:25,indicators:["C1","C2","C3","C4"]},
   rubric:defaultHtmlRubric("H01"),indicators:getHtmlComponents("H01"),checks,practiceFeatures,
-  pretest:{features:profileHeaders.slice(4,8),k:defaultConfig.k,referenceSize:demo.length,excludeSelf:true},
-  bkt:{...defaultConfig.bkt,initialByLevel:defaultConfig.initialByLevel,threshold:defaultConfig.masteryThreshold}});
+  pretest:{features:profileHeaders.slice(4,8),k:collection.k,referenceSize:demo.length,excludeSelf:true},
+  bkt:{...collection.bkt,initialByLevel:collection.initialByLevel,threshold:collection.masteryThreshold}});
 copyFileSync("docs/knn-h01-simulasi.md",join(folder,"README.md"));
 write("bank-soal-h01.md",["# H01 — Struktur dokumen HTML",
   "Bahan tinjauan dosen. Analisis kode memiliki 4 pertanyaan bernilai 25 poin per jawaban benar. Latihan penyuntingan dan penulisan HTML menggunakan bobot kebenaran 60%, efisiensi 20% dan kualitas kode 20%. Tingkat kesulitan masih berupa usulan.",

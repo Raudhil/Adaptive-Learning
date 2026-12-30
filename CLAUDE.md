@@ -23,7 +23,7 @@ Node.js ≥20.9, npm, Next.js 16 App Router dengan Webpack, React 19, TypeScript
 | Alur belajar | `src/lib/learning.ts` mengatur pretest, penugasan, percobaan, pembaruan penguasaan dan rekomendasi |
 | Kurikulum | `src/lib/curriculum.ts` menyimpan cakupan dan versi instrumen. `curriculum-data.ts` menyimpan peta KC. `seed-data.ts` menyediakan data awal |
 | Penilaian | `src/lib/assessment/` memuat kontrak di `html-rubrics.ts`, soal di `h01-tasks.ts` sampai `h05-tasks.ts`, evaluator di `grade-html.ts` dan versi bobot di `rubric-config.ts` |
-| Adaptasi | `src/lib/adaptive/` memisahkan `bkt.ts`, `knn.ts`, `recommender.ts` dan implementasi lama `bayes-net.ts` |
+| Adaptasi | `src/lib/adaptive/` memisahkan `knn.ts` (level awal), `bkt.ts`, `practice.ts` (KNN latihan), `fusion.ts`, `prerequisites.ts`, `recommender.ts` dan implementasi lama `bayes-net.ts` |
 | Penyimpanan | `db/schema.sql`, `src/lib/db.ts` dan `src/lib/db-schema.ts` menyediakan SQL berparameter, transaksi dan versi skema |
 | Penelitian | `src/lib/pilot.ts`, `analytics.ts`, `export.ts`, `scripts/calibrate_bkt.py` dan `scripts/evaluate_bkt.py` |
 
@@ -47,7 +47,7 @@ Target penerapan adalah PostgreSQL Supabase melalui `DATABASE_URL` dan driver `p
 3. **Menyesuaikan** — Gunakan penguasaan dan prasyarat untuk menentukan kebutuhan. Gunakan hasil tetangga untuk memilih soal, petunjuk atau remedial yang relevan. Simpan alasan dan gunakan BKT bila bukti tetangga tidak cukup.
 4. **Belajar** — Simpan hasil tindakan dan perbarui profil. Kalibrasi parameter BKT, pembaruan referensi model dan pengelompokan ulang bila diperlukan berlangsung offline dan berversi.
 
-**Perbedaan implementasi yang perlu dijaga.** Kode saat ini menjalankan KNN pretest, BKT dan BN untuk kesiapan. Target latihan menggabungkan KNN dan BKT, dengan BN ditunda. Pertahankan prasyarat kurikulum. Perlakukan penempatan pretest sebagai proses terpisah. [Simulasi tetangga H01](docs/knn-h01-simulasi.md) dan [H02–H05](docs/knn-html-simulasi.md) belum terintegrasi ke rekomendasi langsung.
+**Perbedaan implementasi yang perlu dijaga.** Rekomendasi latihan memakai `fusion-v1`. BKT menentukan tingkat soal, KNN latihan menentukan jenis aktivitas, dan prasyarat 0,95 menentukan KC. BN ditunda dan tidak memengaruhi pemilihan soal. Pertahankan prasyarat kurikulum. Perlakukan penempatan pretest sebagai proses terpisah. Kelas simulasi memakai jawaban 300 mahasiswa buatan dari [simulasi H01](docs/knn-h01-simulasi.md) dan [H02–H05](docs/knn-html-simulasi.md) serta parameter `bkt-simulasi-v1`. Kelas nyata hanya memakai data pilot yang layak dan memakai BKT saja bila riwayat latihan pilot belum ada.
 
 ### Observasi dan fitur
 
@@ -82,6 +82,7 @@ Gunakan perintah dalam [package.json](package.json). Di PowerShell, gunakan `npm
 | `npm.cmd test` | Uji unit dan integrasi di `tests/*.test.ts` |
 | `npm.cmd run test:grading` | Uji evaluator DOM dan Worker melalui Chrome dengan Playwright |
 | `npm.cmd run build` lalu `npm.cmd run test:smoke` | Uji aplikasi hasil build, HTTP, akses, alur belajar dan ekspor pada basis data terisolasi di port 3107 |
+| `npm.cmd run bkt:calibrate` | Hitung draf parameter BKT per KC dengan EM secara offline, tanpa membuka basis data |
 | `npm.cmd run data:h01` | Buat ulang data sintetis di `output/knn-h01-simulasi/` bila dibutuhkan |
 | `npm.cmd run data:html` | Buat ulang data sintetis dan lembar soal H02–H05 di `output/knn-html-simulasi/` bila dibutuhkan |
 
@@ -89,4 +90,4 @@ Gunakan perintah dalam [package.json](package.json). Di PowerShell, gunakan `npm
 - Uji observasi pertama, solusi penuh, pengiriman ulang, evaluator gagal, parameter BKT dan efek waktu. Uji data KNN minim, jarak nol, seri, kebocoran data, bank habis dan urutan kontrol.
 - Evaluasi klasifikasi awal dengan akurasi, presisi, recall dan F1. Ukur prediksi BKT sebelum observasi dengan AUC dan RMSE pada mahasiswa uji. Laporkan cakupan dan hasil rekomendasi KNN latihan secara terpisah.
 - Target penelitian satu sesi mencakup pretest, pengacakan berstrata menurut level awal, latihan adaptif atau kontrol dan posttest isomorfik tanpa petunjuk. Bandingkan N-Gain dengan uji Mann–Whitney U. Ukur waktu dan jumlah soal menuju penguasaan serta korelasi Spearman antara penguasaan akhir dan skor posttest.
-- Posttest dan penggabungan KNN latihan masih menjadi target pengembangan. Bedakan hasil simulasi, pilot dan penelitian nyata. Jangan menyatakan validasi ahli atau keberhasilan eksperimen tanpa bukti.
+- Posttest masih menjadi target pengembangan. Bedakan hasil simulasi, pilot dan penelitian nyata. Jangan menyatakan validasi ahli atau keberhasilan eksperimen tanpa bukti.

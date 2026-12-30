@@ -22,6 +22,8 @@ export async function verifyUI(origin:string,cookie:string,reachKC:(kc:string)=>
   await page.getByRole("button",{name:"Simpan asesmen",exact:false}).click();
   await page.waitForURL("**/dashboard");
   await page.getByRole("heading",{name:"Peta penguasaan konsep"}).waitFor();
+  assert.equal(await page.locator(".kc-row",{hasText:"Siap dipelajari"}).count(),1);
+  assert.equal(await page.locator(".kc-row",{hasText:"Terkunci"}).count(),4);
   await page.goto(origin+"/learn");
   await page.getByText("5 konsep", {exact:false}).waitFor();
   for(const module of ["CSS","JavaScript","React"])assert.equal(await page.getByRole("heading",{name:module,exact:true}).count(),0);
@@ -179,6 +181,33 @@ export async function verifyUI(origin:string,cookie:string,reachKC:(kc:string)=>
   await page.screenshot({path:"output/validation/kc25-history.png",fullPage:true});
   await writeFile("output/validation/kc25-ui.json",JSON.stringify({browser:await browser.version(),activeModules:ACTIVE_MODULES,pretestModules:PRETEST_MODULES.length,questions:pretestQuestions.length,learnCatalog:5,kcOverview:"name, test explanation, one guided start button",rubricLocation:"lecturer content manager",mobileOverflow:false,sourceGrading:"passed",h05Assessment:{weights:[60,20,20],minified:90,formatted:100,repeatBkt:"unchanged"},inactiveRoutes:"404",history:"accessible",pageErrors:errors},null,2));
   console.log("Chromium UI passed: HTML pretest, all five KC assessments and indicator details, H01 original-source grading, inactive routes rejected, history.");
+ }finally{await browser.close();}
+}
+
+/** A student who is stuck sees the material on the dashboard and on the KC page before the next exercise. */
+export async function verifyReviewUI(origin:string,cookie:string){
+ const browser=await chromium.launch({channel:"chrome",headless:true});
+ try{
+  const context=await browser.newContext(),split=cookie.indexOf("=");
+  await context.addCookies([{name:cookie.slice(0,split),value:cookie.slice(split+1),url:origin,httpOnly:true,sameSite:"Lax"}]);
+  const page=await context.newPage();
+  const box=page.locator(".review-material");
+  await mkdir("output/validation",{recursive:true});
+  await page.goto(origin+"/dashboard");
+  await box.getByRole("heading",{name:"Baca materi ini dulu",exact:true}).waitFor();
+  await page.getByText(/2 jawaban terakhirmu belum tepat/).waitFor();
+  await page.screenshot({path:"output/validation/review-dashboard.png",fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto(origin+"/learn/H01");
+  await page.getByRole("button",{name:"Kerjakan latihan",exact:true}).click();
+  await box.waitFor();
+  await box.locator("summary").click();
+  await page.screenshot({path:"output/validation/review-kc.png",fullPage:true});
+  await page.getByRole("link",{name:"Lanjut ke latihan →",exact:true}).click();
+  await page.waitForURL("**/exercise/simpus-h01-*?rec=*");
+  console.log("Review UI passed: material before the next exercise on the dashboard and the KC page.");
  }finally{await browser.close();}
 }
 

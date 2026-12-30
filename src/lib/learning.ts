@@ -1,14 +1,17 @@
 import { db, id, json, transaction, type DB } from "./db";
 import { getConfig, getExercises, getKCs } from "./content";
-import { inferReadiness } from "./adaptive/bayes-net";
 import { updateBKT, predictCorrect } from "./adaptive/bkt";
 import { simulatedReference, seed } from "./adaptive/simulated-pretest";
 import { classify } from "./adaptive/knn";
+import { prerequisiteReadiness } from "./adaptive/prerequisites";
+import { practiceReference, type PracticeStep } from "./adaptive/practice";
+import { SIMULATED_BKT_VERSION, simulatedBKT, simulatedPractice } from "./adaptive/simulated-practice";
+import { FUSION_VERSION } from "./adaptive/fusion";
 import { recommend } from "./adaptive/recommender";
 import { pretestQuestions, PRETEST_INSTRUMENT_VERSION } from "./seed-data";
-import { effectiveTraining } from "./pilot";
+import { effectiveTraining, pilotPractice } from "./pilot";
 import { HttpError } from "./auth";
-import type { Code, TestResult, ModelConfig } from "./types";
+import type { Code, KC, TestResult, ModelConfig } from "./types";
 import { H01_SIMULATION_PREFIX, ACTIVE_MODULES, PRETEST_MODULES, CURRICULUM_VERSION } from "./curriculum";
 import { isAnswered } from "./assessment/analysis";
 import { gradeHtml } from "./assessment/grade-html";
@@ -22,17 +25,31 @@ export async function studentContext(userId:string,tx:DB=db) {
 export async function hasPretest(userId:string,tx:DB=db) {
  return !!(await tx.query("SELECT user_id FROM current_pretests WHERE user_id=$1",[userId])).rows.length;
 }
-async function place(features:number[],course:Record<string,unknown>,config:ModelConfig,tx:DB) {
+/** The same reference students place a newcomer and guide practice. Dummy students never reach a real class. */
+async function referenceStudents(userId:string,course:Record<string,unknown>,config:ModelConfig,tx:DB) {
  const builtIn=course.mode==="adaptive" && course.data_kind==="simulation" && !config.training.length;
  const synthetic=config.dataset?.kind==="simulation" || config.training.some(r=>r.id.startsWith(H01_SIMULATION_PREFIX));
  const configured=course.data_kind==="real" && synthetic ? [] : config.training;
- const training=await effectiveTraining(builtIn?simulatedReference:configured,tx);
+ return {builtIn,training:await effectiveTraining(builtIn?simulatedReference:configured,tx,userId)};
+}
+async function place(userId:string,features:number[],course:Record<string,unknown>,config:ModelConfig,tx:DB) {
+ const {builtIn,training}=await referenceStudents(userId,course,config,tx);
  const fallbackThresholds=config.fallbackThresholds??{intermediate:.4,advanced:.75};
  const result=classify(features,training,config.k,config.minTraining,fallbackThresholds);
  const dataset=builtIn?{source:"built-in",kind:"simulation",seed,rubricVersions:[]}
    :training.length&&config.dataset?config.dataset:{source:"manual",kind:"unverified",rubricVersions:[]};
  const audit={k:config.k,minTraining:config.minTraining,fallbackThresholds,dataset,effectiveTrainingIds:training.map(r=>r.id),initialProbability:config.initialByLevel[result.label]};
  return {result,audit};
+}
+
+/**
+ * Simulation classes track mastery with the BKT values fitted on the same dummy students, for adaptive and control alike.
+ * Real classes keep the active version until a pilot calibration fills bktByKc.
+ */
+async function classConfig(course:Record<string,unknown>,tx:DB) {
+ const params=await getConfig(tx),{bktByKc}=params.values;
+ if(course.data_kind!=="simulation"||Object.keys(simulatedBKT).every(kc=>bktByKc[kc]))return params;
+ return {...params,version:params.version+"+"+SIMULATED_BKT_VERSION,values:{...params.values,bktByKc:{...simulatedBKT,...bktByKc}}};
 }
 
 // Upgrade earlier score-only profiles once, retaining the original decision and all observed BKT states.
@@ -42,7 +59,7 @@ export async function refreshPlacement(userId:string,tx:DB) {
  const course=await studentContext(userId,tx);
  if(course.mode!=="adaptive")return;
  const params=await getConfig(tx);
- const {result,audit}=await place(previous.features.raw,course,params.values,tx);
+ const {result,audit}=await place(userId,previous.features.raw,course,params.values,tx);
  if(result.method!=="distance-weighted-knn")return;
  await tx.query(`UPDATE mastery_states s SET p_learned=$2,updated_at=now() WHERE s.user_id=$1
    AND s.kc_id=ANY($3::text[]) AND s.p_learned=$4
@@ -68,12 +85,12 @@ export async function submitPretest(userId:string,answers:Record<string,number>,
   const features=[...scores,...times,experience,prerequisite??50];
   const params=await getConfig(tx), nodes=await getKCs(tx);
   if(!nodes.length||nodes.some(k=>k.curriculum_version!==CURRICULUM_VERSION))throw new HttpError(503,"Kurikulum belum dimigrasikan; jalankan db:migrate:kc25 atau db:seed sebelum pretest baru.");
-  const {result,audit:placement}=await place(features,course,params.values,tx);
+  const {result,audit:placement}=await place(userId,features,course,params.values,tx);
   const existing=(await tx.query("SELECT kc_id,p_learned FROM mastery_states WHERE user_id=$1",[userId])).rows;
   const mastery=Object.fromEntries(nodes.map(k=>[k.id,existing.find(s=>s.kc_id===k.id)?.p_learned??params.values.initialByLevel[result.label]]));
   const audit={scope:ACTIVE_MODULES.join(","),curriculum_version:CURRICULUM_VERSION,modules:PRETEST_MODULES,...placement,initialMastery:mastery,questions:pretestQuestions};
   await tx.query("INSERT INTO pretest_results(user_id,features,answers,knn_label,neighbors,model_version,method,instrument_version,audit) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",[userId,json({raw:features,scores,prerequisiteMissing:prerequisite===null}),json(answers),result.label,json(result.neighbors),params.version,result.method,PRETEST_INSTRUMENT_VERSION,json(audit)]);
-  const {readiness}=inferReadiness(nodes,mastery,params.values);
+  const readiness=prerequisiteReadiness(nodes,mastery);
   // A new pretest instrument must not reset existing KC evidence or duplicate state rows.
   for (const node of nodes) await tx.query("INSERT INTO mastery_states(user_id,kc_id,p_learned,readiness) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,kc_id) DO NOTHING",[userId,node.id,mastery[node.id],readiness[node.id]]);
   return {...result,scores,next:await buildRecommendation(userId,tx)};
@@ -85,24 +102,32 @@ export async function buildRecommendation(userId:string,tx:DB=db,requestedKc?:st
  const profile=(await tx.query("SELECT knn_label,method,model_version FROM current_pretests WHERE user_id=$1",[userId])).rows[0];
  if(!profile)throw new HttpError(409,"Selesaikan pretest terlebih dahulu.");
  if(course.mode==="adaptive" && profile.method!=="distance-weighted-knn")
-   return {id:null,kc_id:null,exercise_id:null,predicted:null,repeat:false,reason:"Referensi KNN belum cukup. Hubungi dosen untuk mengaktifkan data referensi yang sesuai.",param_version:profile.model_version};
- const params=await getConfig(tx), nodes=await getKCs(tx), exercises=(await getExercises(tx)).filter(e=>e.assessment_ready!==false);
+   return {id:null,kc_id:null,exercise_id:null,predicted:null,repeat:false,reason:"Referensi KNN belum cukup. Hubungi dosen untuk mengaktifkan data referensi yang sesuai.",materials:[],param_version:profile.model_version};
+ const params=await classConfig(course,tx), nodes=await getKCs(tx), exercises=(await getExercises(tx)).filter(e=>e.assessment_ready!==false);
  const {rows:states}=await tx.query("SELECT * FROM mastery_states WHERE user_id=$1",[userId]);
  const mastery=Object.fromEntries(nodes.map(k=>[k.id,states.find(s=>s.kc_id===k.id)?.p_learned??params.values.bkt.initial]));
- const inference=inferReadiness(nodes,mastery,params.values);
- for (const k of nodes) await tx.query("INSERT INTO mastery_states(user_id,kc_id,p_learned,readiness) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,kc_id) DO UPDATE SET readiness=$4",[userId,k.id,mastery[k.id],inference.readiness[k.id]]);
- const {rows:history}=await tx.query("SELECT a.exercise_id,a.passed FROM attempts a WHERE user_id=$1 ORDER BY created_at DESC,id DESC",[userId]);
+ const readiness=prerequisiteReadiness(nodes,mastery);
+ for (const k of nodes) await tx.query("INSERT INTO mastery_states(user_id,kc_id,p_learned,readiness) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,kc_id) DO UPDATE SET readiness=$4",[userId,k.id,mastery[k.id],readiness[k.id]]);
+ const {rows:history}=await tx.query("SELECT a.exercise_id FROM attempts a WHERE user_id=$1 ORDER BY created_at DESC,id DESC",[userId]);
  const activeExerciseIds=new Set(exercises.map(e=>e.id)),attempts=history.filter(a=>activeExerciseIds.has(a.exercise_id));
- const failures:Record<string,number>={};
- for (const k of nodes) {
-  const related=attempts.filter(a=>exercises.find(e=>e.id===a.exercise_id)?.kcs.some(x=>x.id===k.id));
-  let n=0; for (const a of related) {if (a.passed) break;n++;} failures[k.id]=n;
- }
- const input={requestedKc,initialLevel:profile.knn_label,nodes,exercises,mastery,...inference,config:params.values,mode:course.mode,recent:[...new Set(attempts.map(a=>a.exercise_id))].slice(0,params.values.recentSessions),attempted:[...new Set(attempts.map(a=>a.exercise_id))],failures};
- const next=recommend(input),recId=id();
+ const {steps,reference}=await practiceEvidence(userId,course,params,nodes,tx);
+ const input={steps,reference,requestedKc,initialLevel:profile.knn_label,nodes,exercises,mastery,config:params.values,mode:course.mode,recent:[...new Set(attempts.map(a=>a.exercise_id))].slice(0,params.values.recentSessions),attempted:[...new Set(attempts.map(a=>a.exercise_id))]};
+ const {fusion,...next}=recommend(input),recId=id();
  // Store complete effective model inputs, including version, for audit and replay.
- await tx.query("INSERT INTO recommendations(id,user_id,kc_id,exercise_id,reason,inputs) VALUES($1,$2,$3,$4,$5,$6)",[recId,userId,next.kc_id,next.exercise_id,next.reason,json({curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,mastery,readiness:inference.readiness,posterior:inference.posterior,failures,mode:course.mode,recent:input.recent,attempted:input.attempted,param_version:params.version,exerciseSnapshot:exercises.map(e=>({id:e.id,kcs:e.kcs,difficulty:e.difficulty,activity_type:e.activity_type})),kcSnapshot:nodes,algorithm:"guided-v2",classId:course.id,requestedKc,initialLevel:input.initialLevel,placementModel:profile.model_version,placementMethod:profile.method})]);
- return {...next,id:recId,param_version:params.version};
+ await tx.query("INSERT INTO recommendations(id,user_id,kc_id,exercise_id,reason,inputs) VALUES($1,$2,$3,$4,$5,$6)",[recId,userId,next.kc_id,next.exercise_id,next.reason,json({curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,mastery,readiness,mode:course.mode,recent:input.recent,attempted:input.attempted,param_version:params.version,exerciseSnapshot:exercises.map(e=>({id:e.id,kcs:e.kcs,difficulty:e.difficulty,activity_type:e.activity_type})),kcSnapshot:nodes,fusion:fusion&&{...fusion,reference:{students:reference?.students??0,until:params.created_at}},algorithm:course.mode==="control"?"guided-v3":FUSION_VERSION,classId:course.id,requestedKc,initialLevel:input.initialLevel,placementModel:profile.model_version,placementMethod:profile.method})]);
+ // Neighbor evidence stays on the server. The student only sees the reason and, when needed, the material.
+ const materials=next.review?(await tx.query("SELECT title,type,content,url FROM materials WHERE kc_id=$1 ORDER BY type DESC,title",[next.kc_id])).rows:[];
+ return {...next,materials,id:recId,param_version:params.version};
+}
+
+/** Own answers and those of the reference students. A control class never uses them. */
+async function practiceEvidence(userId:string,course:Record<string,unknown>,params:Awaited<ReturnType<typeof getConfig>>,nodes:KC[],tx:DB) {
+ if(course.mode!=="adaptive")return {steps:[]};
+ const {rows}=await tx.query("SELECT m.kc_id,a.exercise_id,m.observed_correct,a.duration_ms FROM mastery_log m JOIN attempts a ON a.id=m.attempt_id WHERE m.user_id=$1 ORDER BY m.created_at,m.id",[userId]);
+ const steps=rows.map((r):PracticeStep=>({kc_id:r.kc_id,exercise_id:r.exercise_id,correct:r.observed_correct,seconds:r.duration_ms/1000}));
+ const {training}=await referenceStudents(userId,course,params.values,tx),ids=new Set(training.map(r=>r.id));
+ const students=[...simulatedPractice.filter(s=>ids.has(s.id)),...await pilotPractice(training,params.created_at,tx)];
+ return {steps,reference:students.length?practiceReference(students,nodes,params.values):undefined};
 }
 // Only server-issued exercises from the current class can be opened or retried.
 export async function assignment(userId:string,exerciseId?:string,tx:DB=db,recId?:string){
@@ -110,7 +135,7 @@ export async function assignment(userId:string,exerciseId?:string,tx:DB=db,recId
    JOIN enrollments e ON e.user_id=r.user_id AND e.class_id=r.inputs->>'classId'
    JOIN classes c ON c.id=e.class_id AND c.mode=r.inputs->>'mode'
    JOIN current_pretests p ON p.user_id=r.user_id AND p.instrument_version=r.inputs->>'instrument_version'
-   WHERE r.user_id=$1 AND r.inputs->>'algorithm'='guided-v2' AND r.exercise_id IS NOT NULL
+   WHERE r.user_id=$1 AND r.inputs->>'algorithm' IN ('guided-v2','guided-v3','fusion-v1') AND r.exercise_id IS NOT NULL
    AND ($2::text IS NULL OR r.exercise_id=$2) AND ($3::text IS NULL OR r.id=$3)
    ORDER BY r.created_at DESC,r.id DESC LIMIT 1`,[userId,exerciseId??null,recId??null]);
  return rows[0];
@@ -123,7 +148,7 @@ export async function requireAssignment(userId:string,exerciseId:string,tx:DB=db
 
 export async function recordAttempt(userId:string,input:{exercise_id:string;code:Code;tests_result:TestResult[];selection:string;recommendation_id?:string}) {
  return transaction(async tx=> {
-  await studentContext(userId,tx);
+  const course=await studentContext(userId,tx);
   if (!await hasPretest(userId,tx)) throw new HttpError(409,"Selesaikan pretest dahulu.");
   const exercises=await getExercises(tx),exercise=exercises.find(e=>e.id===input.exercise_id);
   if (!exercise) throw new HttpError(404,"Latihan tidak ditemukan pada kurikulum aktif.");
@@ -148,7 +173,7 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
   const hints=drafts[0].hints_used,passed=tests.every(t=>t.passed)&&(!assessment||assessment.components.find(c=>c.key==="correctness")?.score===1);
   const fullHint=exercise.hints.length>0&&hints>=exercise.hints.length;
   const {rows:earlier}=await tx.query("SELECT id FROM attempts WHERE user_id=$1 AND exercise_id=$2 LIMIT 1",[userId,exercise.id]);
-  const first=!earlier.length, attemptId=id(),params=await getConfig(tx);
+  const first=!earlier.length, attemptId=id(),params=await classConfig(course,tx);
   const duration=Math.max(0,Math.min(2147483647,Date.now()-new Date(drafts[0].started_at).getTime()));
   const selection="recommended";
   await tx.query("INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",[attemptId,userId,exercise.id,json(input.code),passed,json(tests),hints,duration,first,selection,json({param_version:params.version,curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,evaluator:exercise.evaluator,exerciseSnapshot:exercise,assessment,fullHint,source:exercise.analysis?"server-analysis":"client-reported",recommendation_id:recommendation?.id??null})]);

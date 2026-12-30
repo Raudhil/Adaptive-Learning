@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ACTIVE_MODULES, FEATURE_BOUNDS, PRETEST_INSTRUMENT_VERSION } from "./curriculum";
+import { defaultFusion } from "./adaptive/fusion";
 export const codeSchema=z.object({html:z.string().max(50000),css:z.string().max(30000),js:z.string().max(50000)});
 export const rubricWeightsSchema=z.object({correctness:z.number().finite().min(0).max(100),efficiency:z.number().finite().min(0).max(100),quality:z.number().finite().min(0).max(100)}).strict()
  .refine(w=>Math.abs(w.correctness+w.efficiency+w.quality-100)<1e-8,"Total bobot correctness, efisiensi, dan kualitas kode harus 100%.");
@@ -14,6 +15,8 @@ export const configSchema=z.object({
  masteryThreshold:z.literal(0.95),readinessThreshold:probability,targetCorrect:probability,bnLeak:probability,bnRoot:probability,
  k:z.number().int().min(1).max(31).refine(k=>k%2===1,"k harus ganjil"),minTraining:z.number().int().min(3).max(10000),training:trainingSchema,
  fallbackThresholds:z.object({intermediate:z.number().min(0).max(1),advanced:z.number().min(0).max(1)}).refine(v=>v.intermediate<v.advanced,"Ambang menengah harus lebih kecil daripada ambang mahir.").default({intermediate:0.4,advanced:0.75}),
+ fusion:z.object({k:z.number().int().min(1).max(31),low:probability,high:probability,minSupport:z.number().int().min(1),minSuccess:probability,reviewAfter:z.number().int().min(2).max(10)})
+  .refine(f=>f.low<f.high,"Batas penguasaan rendah harus lebih kecil daripada batas tinggi.").refine(f=>f.minSupport<=f.k,"Dukungan minimum tidak boleh melebihi jumlah tetangga.").default(defaultFusion),
  dataset:z.object({source:z.enum(["pilot","manual"]),kind:z.enum(["real","simulation","unverified"]),rubricVersions:z.array(z.string())}).optional(),
  recentSessions:z.number().int().min(1).max(100),failureThreshold:z.number().int().min(2).max(30),inactiveDays:z.number().int().min(1).max(90)
 });

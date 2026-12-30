@@ -166,7 +166,7 @@ Server menghitung skor dari kode mahasiswa. Nilai dan rubrik disimpan dalam `att
 
 Nilai evaluasi /100 dan probabilitas penguasaan BKT merupakan keluaran berbeda. Untuk HTML bawaan, observasi benar memerlukan seluruh tes lulus **dan** seluruh indikator correctness terpenuhi. Efisiensi dan kualitas kode tidak langsung mengubah observasi benar/salah BKT. Aturan observasi pertama per latihan serta penggunaan hint penuh tetap berlaku. Pengiriman H05 hanya memperbarui penguasaan H05; kesiapan KC lain dapat berubah melalui hubungan prasyarat, tanpa mengubah probabilitas penguasaannya.
 
-Perubahan ini tidak menambah KNN rekomendasi selama latihan. KNN pretest dan algoritma adaptasi yang sudah ada tetap berjalan; penggabungan KNN–BKT lanjutan merupakan pekerjaan berikutnya.
+Rekomendasi latihan menggabungkan BKT dan KNN. BKT menentukan tingkat soal dan KNN menentukan jenis aktivitas. Keduanya tidak mengubah nilai evaluasi. Lihat [aturan penggabungan](kc-html-spec.md#6-penggabungan-keputusan-bkt-dan-knn).
 
 Migrasi menandai versi sebelumnya dengan `superseded_by`. H01 v1 dan v2 digantikan oleh H01 v3 pada katalog aktif. Draf, kode, hasil tes dan observasi lama tidak ditimpa. ID baru menghitung observasi pertama baru tanpa menghapus penguasaan yang sudah ada.
 

@@ -7,13 +7,14 @@ import { requireUser,checkMutation,createSession,destroySession,checkRateLimit,H
 import { getKCs,getExercises,getMaterials,getConfig } from "@/lib/content";
 import { submitPretest,recordAttempt,buildRecommendation,assignment,requireAssignment,refreshPlacement,hasPretest,studentContext } from "@/lib/learning";
 import { validateDAG } from "@/lib/adaptive/bayes-net";
+import { withReadiness } from "@/lib/adaptive/prerequisites";
 import { selectK } from "@/lib/adaptive/knn";
 import { configSchema,kcSchema,exerciseSchema,materialSchema,codeSchema,trainingSchema,rubricWeightsSchema } from "@/lib/validation";
 import { getRubricConfig,rubricHistory,saveRubric } from "@/lib/assessment/rubric-config";
 import { isHtmlKC } from "@/lib/assessment/html-rubrics";
 import { pretestQuestions } from "@/lib/seed-data";
 import { ACTIVE_MODULES,CURRICULUM_VERSION,PRETEST_INSTRUMENT_VERSION,PRETEST_MODULES } from "@/lib/curriculum";
-import { pseudonym,toCSV } from "@/lib/export";
+import { pseudonym,toCSV,withoutNeighborIds } from "@/lib/export";
 import { roleHomePath } from "@/lib/roles";
 import { classAnalytics,studentDetail } from "@/lib/analytics";
 import { labelPilot,pilotDataset,validateTraining } from "@/lib/pilot";
@@ -89,10 +90,10 @@ async function handle(request:Request,context:Context) {
   }
   if (route==="mastery"&&method==="GET") {
    await requireUser(["student"]);
-   const ids=(await getKCs()).map(k=>k.id);
+   const nodes=await getKCs(),ids=nodes.map(k=>k.id);
    const [{rows:states},{rows:history}]=await Promise.all([db.query("SELECT m.*,k.assessment_ready FROM mastery_states m JOIN knowledge_components k ON k.id=m.kc_id WHERE m.user_id=$1 AND k.id=ANY($2::text[])",[user.id,ids]),db.query("SELECT l.kc_id,l.p_before,l.p_after,l.created_at FROM mastery_log l WHERE l.user_id=$1 AND l.kc_id=ANY($2::text[]) ORDER BY l.created_at DESC LIMIT 100",[user.id,ids])]);
    const {values}=await getConfig();
-   return ok({states,history,masteryThreshold:values.masteryThreshold,readinessThreshold:values.readinessThreshold});
+   return ok({states:withReadiness(nodes,states),history,masteryThreshold:values.masteryThreshold});
   }
   if (route==="drafts"&&["GET","PUT"].includes(method)) {
    await requireUser(["student"]);
@@ -268,7 +269,7 @@ async function handle(request:Request,context:Context) {
     const table=kind==="pretest"?"pretest_results":"recommendations";
     const {rows}=await db.query(`SELECT a.*,c.mode FROM ${table} a JOIN users u ON u.id=a.user_id JOIN enrollments e ON e.user_id=u.id JOIN classes c ON c.id=e.class_id WHERE u.consent_at IS NOT NULL AND a.created_at>=u.consent_at AND c.id=$1 AND a.created_at>=$2::date AND a.created_at<($3::date+interval '1 day') ORDER BY a.created_at`,[class_id,from,to]);
     const headers=kind==="pretest"?["participant","class_id","mode","instrument_version","features","knn_label","neighbors","model_version","method","created_at"]:["participant","class_id","mode","kc_id","exercise_id","reason","inputs","accepted","created_at"];
-    const csv=toCSV(headers,rows.map(r=>[pseudonym(r.user_id,secret),class_id,r.mode,...(kind==="pretest"?[r.instrument_version,r.features,r.knn_label,r.neighbors.map((n:any)=>({...n,id:pseudonym("training:"+n.id,secret)})),r.model_version,r.method,r.created_at]:[r.kc_id,r.exercise_id,r.reason,r.inputs,r.accepted,r.created_at])]));
+    const csv=toCSV(headers,rows.map(r=>[pseudonym(r.user_id,secret),class_id,r.mode,...(kind==="pretest"?[r.instrument_version,r.features,r.knn_label,r.neighbors.map((n:any)=>({...n,id:pseudonym("training:"+n.id,secret)})),r.model_version,r.method,r.created_at]:[r.kc_id,r.exercise_id,r.reason,withoutNeighborIds(r.inputs),r.accepted,r.created_at])]));
     return new Response(csv,{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="${kind}-penelitian.csv"`,"Cache-Control":"no-store"}});
    }
    const {rows}=await db.query("SELECT a.*,c.mode,m.kc_id,m.p_before,m.p_after,m.predicted_correct,m.observed_correct,COALESCE(m.param_version,a.context->>'param_version') AS param_version FROM attempts a JOIN users u ON u.id=a.user_id JOIN enrollments e ON e.user_id=u.id JOIN classes c ON c.id=e.class_id LEFT JOIN mastery_log m ON m.attempt_id=a.id WHERE u.consent_at IS NOT NULL AND a.created_at>=u.consent_at AND c.id=$1 AND a.created_at>=$2::date AND a.created_at<($3::date+interval '1 day') ORDER BY a.created_at,a.id,m.kc_id",[class_id,from,to]);

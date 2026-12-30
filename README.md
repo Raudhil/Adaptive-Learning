@@ -1,12 +1,14 @@
 # Live Code Pemrograman Web Adaptif
 
-Implementasi lokal SRS draf 0.1 (22 Oktober 2026). Next.js App Router + TypeScript, CodeMirror 6, PostgreSQL, KNN, BKT, dan Bayesian Network. Antarmuka Bahasa Indonesia; empat peran: mahasiswa, dosen, admin, peneliti.
+Implementasi lokal SRS draf 0.1 (22 Oktober 2026). Next.js App Router + TypeScript, CodeMirror 6, PostgreSQL, KNN, dan BKT. Bayesian Network ditunda. Antarmuka Bahasa Indonesia; empat peran: mahasiswa, dosen, admin, peneliti.
 
 ## Pemilihan latihan
 
 - Setelah pretest, KNN berbobot jarak menggunakan referensi aktif yang lolos pemeriksaan. Kelas adaptif simulasi dengan daftar referensi kosong memakai [300 profil sintetis](docs/knn-h01-simulasi.md). Kelas data nyata tidak memakai profil simulasi ini.
 - Profil awal berlaku untuk HTML secara keseluruhan. Saat pertama membuka setiap KC yang siap, pemula mendapat soal mudah, menengah mendapat soal sedang, dan mahir mendapat soal sulit. Sistem memilih kesulitan terdekat dengan 0,3, 0,5 atau 0,7 dan memakai ID sebagai pemecah seri.
-- Setelah percobaan pertama pada KC tersebut, pemilihan menggunakan penguasaan BKT, target peluang benar, riwayat soal dan kesiapan prasyarat. Pencarian tetangga dari riwayat latihan masih berupa simulasi terpisah. Kelas kontrol mengikuti urutan tetap.
+- Setelah percobaan pertama pada KC tersebut, sistem menggabungkan BKT dan KNN latihan. BKT menentukan tingkat soal. KNN mencari lima mahasiswa serupa dan mendahulukan jenis soal yang berhasil bagi mereka. Jika bukti dari mahasiswa serupa belum cukup, BKT menentukan sendiri. Kelas kontrol mengikuti urutan tetap.
+- KC berikutnya terbuka setelah semua prasyaratnya mencapai 95%. Aturan ini sama untuk H01–H05.
+- Materi KC ditampilkan sebelum soal berikutnya setelah dua jawaban salah berturut-turut, atau ketika penguasaan rendah dan mahasiswa serupa juga gagal. Lihat [aturan lengkapnya](docs/kc-html-spec.md#6-penggabungan-keputusan-bkt-dan-knn).
 - Tombol **Kerjakan latihan** meminta rekomendasi untuk KC yang dibuka. Server membatasi editor, draf, petunjuk, dan pengiriman ke soal yang pernah diberikan sistem kepada mahasiswa di kelas itu. Soal tersebut tetap dapat dicoba ulang.
 - Pretest HTML yang sebelumnya hanya memakai skor sementara diproses kembali saat referensi KNN mencukupi. Keputusan awal disimpan di `audit.original`. Penguasaan yang sudah memiliki observasi tetap dipertahankan.
 
@@ -14,7 +16,7 @@ Implementasi lokal SRS draf 0.1 (22 Oktober 2026). Next.js App Router + TypeScri
 
 Setiap KC memuat 18 latihan, yaitu enam jenis aktivitas pada tiga tingkat kesulitan. Lihat [daftar soal dan ketentuan penilaian](docs/html-kc-assessment.md).
 
-Gunakan `npm run data:h01` untuk menghasilkan 10.000 profil pretest, 180.000 pengerjaan dan contoh pencarian tetangga di `output/knn-h01-simulasi/`. [Panduan data sintetis](docs/knn-h01-simulasi.md) menjelaskan penggunaan dan batasannya. Gunakan `npm run data:html` untuk membuat riwayat H02–H05 bagi mahasiswa yang sama, lembar tinjauan soal dan referensi KNN latihan di `output/knn-html-simulasi/`. Lihat [panduan data H02–H05](docs/knn-html-simulasi.md). Data simulasi terpisah dari model aktif dan peserta pilot.
+Gunakan `npm run data:h01` untuk menghasilkan 10.000 profil pretest, 180.000 pengerjaan dan contoh pencarian tetangga di `output/knn-h01-simulasi/`. [Panduan data sintetis](docs/knn-h01-simulasi.md) menjelaskan penggunaan dan batasannya. Gunakan `npm run data:html` untuk membuat riwayat H02–H05 bagi mahasiswa yang sama, lembar tinjauan soal dan referensi KNN latihan di `output/knn-html-simulasi/`. Lihat [panduan data H02–H05](docs/knn-html-simulasi.md). Data simulasi hanya dipakai di kelas simulasi dan tidak bercampur dengan peserta pilot.
 
 Jalur belajar sementara hanya **H01-H05**: 5 KC HTML, 10 materi dan 90 latihan bawaan (18 per KC). Modul lain dinonaktifkan dari katalog, akses latihan, rekomendasi, penguasaan aktif, dan pretest. Data dan riwayatnya tetap disimpan. Konfigurasi cakupan berada di `src/lib/curriculum.ts`; Pola evaluasi H05 sudah diperluas ke H01-H04. KC pertama tetap mengikuti penguasaan dan kesiapan mahasiswa. Mulai ulang server yang masih berjalan agar view asesmen menggunakan versi HTML. Jika cakupan diperluas lagi, beri instrumen versi baru dan sesuaikan view `current_pretests`; jangan mencampur data latih antarversi.
 
@@ -46,7 +48,7 @@ H02–H05 memeriksa kode asli melalui `target-source.ts` dan `grade-targets.ts`.
 
 Halaman KC mahasiswa memuat nama, Uji Pemahaman, penjelasan dan satu tombol **Kerjakan latihan**. Setelah pengiriman, workspace menampilkan nilai dan rincian sesuai jenis aktivitas. Dosen/admin mengelola rubrik melalui **Kelola konten → Konsep & rubrik → pilih H01-H05 → Bobot nilai evaluasi**. Definisi dan batas KC tampil bersama indikator. Bobot dapat diubah per KC dengan total wajib 100%; perubahan hanya berlaku untuk pengiriman berikutnya, dengan riwayat versi. Indikator tetap mengikuti evaluator.
 
-Bagian **Prasyarat belajar** terpisah dari bobot nilai: 0,9 menyatakan kekuatan pengaruh prasyarat dalam kesiapan belajar. Pembaruan penguasaan BKT tetap menggunakan observasi pertama per latihan dan aturan hint penuh. Observasi benar HTML mensyaratkan tes lulus dan correctness penuh. Nilai evaluasi /100 tidak langsung menjadi probabilitas BKT; pengiriman hanya memperbarui penguasaan KC utama. KNN rekomendasi selama latihan belum ditambahkan oleh perubahan ini.
+Bagian **Prasyarat belajar** terpisah dari bobot nilai. KC terbuka setelah semua prasyaratnya dikuasai. Angka 0,9 disimpan untuk Bayesian Network yang sedang ditunda. Pembaruan penguasaan BKT tetap menggunakan observasi pertama per latihan dan aturan hint penuh. Observasi benar HTML mensyaratkan tes lulus dan correctness penuh. Nilai evaluasi /100 tidak langsung menjadi probabilitas BKT; pengiriman hanya memperbarui penguasaan KC utama.
 
 Migrasi H01 menandai tiga latihan v1 dan v2 sebagai versi terdahulu melalui `superseded_by`. Riwayat percobaan, draf, penguasaan dan bobot aktif dosen tetap tersimpan. Buka katalog setelah server memuat versi baru. Setiap soal H01 v3 mempunyai satu kesempatan observasi BKT per mahasiswa.
 
@@ -99,9 +101,9 @@ Alur awal: dosen membuat kelas → membagikan kode → mahasiswa mendaftar dan b
 - Pretest HTML + profil pengalaman, normalisasi 4 fitur, weighted KNN atau fallback skor, audit tetangga, dan CV k ganjil melalui admin.
 - Editor HTML/CSS/JS, autocomplete, pratinjau debounce 400 ms, konsol, draft server dan pemulihan lokal, hint bertingkat, tes DOM/JS.
 - Cakupan aktif 5 KC HTML, 10 materi dan 90 latihan. Katalog lengkap 25 KC tetap tersimpan; modul lain dinonaktifkan sementara. Instrumen tetap memerlukan validasi ahli/pilot.
-- BKT hanya observasi pertama tiap latihan; hint penuh menghasilkan observasi salah. Riwayat menyimpan versi parameter. Bobot Q-matrix memakai fractional likelihood; perlu disepakati dalam metodologi.
-- BN noisy-AND dengan **inferensi eksak variable elimination** dan soft evidence BKT; readiness memakai probabilitas gabungan semua prasyarat. Graf menolak siklus.
-- Rekomendasi deterministik, diagnosis remedial, mode kontrol urutan tetap, serta log input, snapshot graf/latihan, dan versi model.
+- BKT hanya observasi pertama tiap latihan; hint penuh menghasilkan observasi salah. Parameter tersedia per KC dan dihitung dengan EM secara offline. Riwayat menyimpan versi parameter. Bobot Q-matrix memakai fractional likelihood; perlu disepakati dalam metodologi.
+- Gabungan KNN dan BKT (`fusion-v1`) untuk memilih soal berikutnya, materi sebelum mencoba lagi, dan aturan prasyarat 95%. Kode Bayesian Network disimpan untuk riwayat tanpa memengaruhi pemilihan soal. Graf prasyarat menolak siklus.
+- Rekomendasi deterministik, mode kontrol urutan tetap, serta log input, jarak tetangga, snapshot graf/latihan, dan versi model.
 - Heatmap kelas dan penanda risiko; CRUD konsep/prasyarat, materi, latihan/test case; konfigurasi model berversi dan manajemen peran.
 - Ekspor CSV percobaan, pretest/audit KNN, dan keputusan rekomendasi tanpa kolom nama/email, menggunakan HMAC pseudonim, tanggal UTC inklusif, serta filter consent. Kode mentah tidak diekspor karena dapat mengandung identitas dalam komentar.
 
@@ -137,7 +139,13 @@ Nilai parameter `pilot-v1` adalah asumsi eksplisit, bukan hasil kalibrasi. Detai
 
 ## Kalibrasi / evaluasi penelitian
 
-`scripts/calibrate_bkt.py` adalah alat offline opsional berbasis pyBKT + pandas, dipasang pada environment riset terpisah. Script memisahkan **peserta**, mengeluarkan draft `bktByKc`, dan menolak parameter di luar batas aplikasi; fitting dengan data pilot nyata belum dilakukan. Tinjau hasil sebelum mengaktifkan versi baru. Tidak ada pemasangan dependensi riset ke aplikasi.
+`npm run bkt:calibrate` menghitung parameter BKT per KC dengan EM tanpa pemasangan tambahan. Berikan CSV percobaan dari halaman Penelitian. Tanpa berkas, perintah ini memakai data dummy bawaan. Hasilnya berupa tabel AUC dan RMSE serta draf `bktByKc` untuk **Model & pengguna → Parameter (JSON)**. Basis data tidak dibuka dan model tidak diaktifkan.
+
+```powershell
+npm.cmd run bkt:calibrate -- interaksi-penelitian.csv
+```
+
+`scripts/calibrate_bkt.py` adalah alat pembanding opsional berbasis pyBKT + pandas, dipasang pada environment riset terpisah. Script memisahkan **peserta**, mengeluarkan draft `bktByKc`, dan menolak parameter di luar batas aplikasi; fitting dengan data pilot nyata belum dilakukan. Tinjau hasil sebelum mengaktifkan versi baru. Tidak ada pemasangan dependensi riset ke aplikasi.
 
 ```powershell
 python scripts/calibrate_bkt.py interaksi-penelitian.csv --output output/bkt-draft.json

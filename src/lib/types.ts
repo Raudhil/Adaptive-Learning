@@ -18,12 +18,14 @@ export type BKTParams = { initial: number; learn: number; guess: number; slip: n
 export type TrainingRow = { id: string; features: number[]; label: Level; pilot_label_id?: string; instrument_version?:string };
 export type FallbackThresholds = { intermediate: number; advanced: number };
 export type DatasetProvenance = { source: "pilot" | "manual"; kind: "real" | "simulation" | "unverified"; rubricVersions: string[] };
+/** Rules that combine BKT mastery with practice KNN. `reviewAfter` counts failures in a row. */
+export type FusionSettings = { k: number; low: number; high: number; minSupport: number; minSuccess: number; reviewAfter: number };
 export type ModelConfig = {
   instrumentVersion?:string;
   bkt: BKTParams; bktByKc: Record<string, BKTParams>; initialByLevel: Record<Level, number>;
   masteryThreshold: number; readinessThreshold: number; targetCorrect: number;
   bnLeak: number; bnRoot: number; k: number; minTraining: number; training: TrainingRow[];
-  fallbackThresholds?: FallbackThresholds; dataset?: DatasetProvenance;
+  fallbackThresholds?: FallbackThresholds; dataset?: DatasetProvenance; fusion?: FusionSettings;
   recentSessions: number; failureThreshold: number; inactiveDays: number;
 };
 export type TestResult = { id: string; passed: boolean; error?: string };

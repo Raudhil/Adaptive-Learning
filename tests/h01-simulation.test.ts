@@ -1,7 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {nearestExample,practiceFeatures,simulation} from "../scripts/h01-simulation";
-import {defaultConfig} from "../src/lib/seed-data";
+import {collection,nearestExample,practiceFeatures,simulation} from "../scripts/h01-simulation";
 import {updateBKT} from "../src/lib/adaptive/bkt";
 import {trainingSchema} from "../src/lib/validation";
 import {validateTraining} from "../src/lib/pilot";
@@ -35,8 +34,8 @@ test("H01 simulated indicators reproduce the app grade and follow the first obse
    assert.equal(row.variant_id[0],i<9?"v":"a");
    assert.equal(evidence.get(row.variant_id)?.exercise,row.exercise_id);
    assert.equal(row.step,i+1);
-   assert.equal(row.p_before,i?rows[i-1].p_after:defaultConfig.initialByLevel[row.initial_level]);
-   assert.ok(Math.abs(updateBKT(row.p_before,!!row.observed_correct,defaultConfig.bkt)-row.p_after)<1e-7);
+   assert.equal(row.p_before,i?rows[i-1].p_after:collection.initialByLevel[row.initial_level]);
+   assert.ok(Math.abs(updateBKT(row.p_before,!!row.observed_correct,collection.bkt)-row.p_after)<1e-7);
    assert.equal(row.observed_correct,Number(row.passed && row.hints_used<3));
    assert.equal(row.passed,Number(row.correctness===1));
    if(row.activity_type==="analysis"){

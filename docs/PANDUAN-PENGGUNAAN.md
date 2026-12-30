@@ -54,7 +54,7 @@ Kode dibuat otomatis oleh sistem, bukan kode bawaan seperti `A001`. Satu mahasis
 
 | Mode | Yang dilakukan sistem |
 |---|---|
-| Adaptif | Memilih rekomendasi berdasarkan penguasaan dan kesiapan prasyarat; dapat menyarankan penguatan |
+| Adaptif | Memilih tingkat soal dari penguasaan mahasiswa dan jenis soal dari mahasiswa serupa; menampilkan materi saat mahasiswa kesulitan |
 | Kontrol | Memberikan latihan dalam urutan kurikulum tetap untuk kelompok pembanding |
 
 Kedua mode tetap memakai pretest, latihan, pengujian otomatis, dan pencatatan penguasaan. Perbedaan utamanya adalah cara memilih latihan berikutnya. Menu **Materi & latihan** masih memungkinkan mahasiswa memilih latihan sendiri; pilihan itu dicatat.
@@ -118,13 +118,13 @@ Kode menyimpan label **pemula**, **menengah**, dan **mahir**. Jika ingin menyebu
 |---|---|---|
 | Level 1 | Pemula, `pemula` | 20% |
 | Level 2 | Menengah, `menengah` | 50% |
-| Level 3 | Mahir, `mahir` | 80% |
+| Level 3 | Mahir, `mahir` | 75% |
 
 Level ini adalah **profil awal global** untuk memulai pembelajaran. Semua konsep diinisialisasi dari label tersebut. Sistem belum menetapkan level terpisah untuk setiap modul atau menaikkan label global setelah setiap latihan.
 
 ### B. Jika data latih KNN belum cukup
 
-Konfigurasi bawaan memiliki data latih kosong, `k=3`, dan minimum data latih 15. Dalam kondisi itu aplikasi menggunakan **aturan skor pengganti**, bukan hasil KNN yang sudah dilatih.
+Konfigurasi bawaan memiliki data latih kosong, `k=9`, dan minimum data latih 15. Dalam kondisi itu aplikasi menggunakan **aturan skor pengganti**, bukan hasil KNN yang sudah dilatih.
 
 Skor dasar adalah rata-rata proporsi benar dari empat modul. Karena konten bawaan berisi dua soal per modul, hasilnya setara dengan jumlah benar dibagi delapan.
 
@@ -168,15 +168,19 @@ Label tersimpan dalam `pretest_results.knn_label`, tetapi belum ada kartu level 
 | Ada test case gagal, atau seluruh hint sudah dibuka | Dicatat sebagai observasi salah untuk BKT |
 | Mengirim ulang latihan yang sama | Riwayat bertambah, tetapi penguasaan BKT tidak diperbarui lagi |
 
-Contoh dengan parameter pilot: penguasaan H1 dari 20% menjadi 60% setelah pengiriman pertama yang benar tanpa hint penuh. Ini bukan nilai dosen dan bukan kenaikan label dari pemula menjadi menengah.
+Contoh dengan parameter awal: penguasaan H01 dari 20% menjadi 60% setelah pengiriman pertama yang benar tanpa hint penuh. Kelas simulasi memakai parameter yang dihitung per konsep, sehingga hasilnya sekitar 46%. Ini bukan nilai dosen dan bukan kenaikan label dari pemula menjadi menengah.
 
 Jika pengiriman pertama gagal, perbaiki kode untuk memahami kesalahan. Untuk memperoleh observasi penguasaan baru, kerjakan **latihan berbeda** pada konsep tersebut. Sekadar mengulang ID latihan yang sama tidak menaikkan penguasaan.
 
 ### C. Arti status di dasbor
 
-**Dikuasai** berarti penguasaan mencapai ambang aktif, bawaan 95%. **Siap dipelajari** berarti prasyarat dinilai cukup siap, bawaan kesiapan 60%. **Terkunci** menandai kesiapan yang belum cukup pada peta; mahasiswa tetap dapat membuka materi atau memilih latihan secara manual.
+**Dikuasai** berarti penguasaan mencapai ambang aktif, bawaan 95%. **Siap dipelajari** berarti semua prasyaratnya sudah dikuasai. **Terkunci** berarti masih ada prasyarat yang belum dikuasai. Latihannya diberikan setelah prasyarat itu dikuasai. Kelas kontrol menampilkan **Sesuai urutan kelas**.
 
 Angka **Kesulitan 30%, 50%, atau 70%** pada latihan adalah parameter kesulitan soal. Angka itu berbeda dari level mahasiswa, nilai ujian, dan persen penguasaan.
+
+### D. Jika muncul "Baca materi ini dulu"
+
+Kotak ini muncul di kelas adaptif setelah dua jawaban salah berturut-turut pada satu konsep. Kotak ini juga muncul saat penguasaan rendah dan mahasiswa serupa mengalami kesulitan yang sama. Baca materinya, lalu lanjutkan ke latihan. Membaca materi tidak mengubah persen penguasaan.
 
 <!-- PAGEBREAK -->
 

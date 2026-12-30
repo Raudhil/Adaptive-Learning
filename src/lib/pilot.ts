@@ -3,6 +3,7 @@ import { HttpError } from "./auth";
 import { PRETEST_INSTRUMENT_VERSION } from "./seed-data";
 import { FEATURE_BOUNDS, H01_SIMULATION_PREFIX } from "./curriculum";
 import type { User, Level, TrainingRow, DatasetProvenance } from "./types";
+import type { PracticeStudent } from "./adaptive/practice";
 
 export async function managedClass(user:User,classId:string,tx:DB=db) {
  const course=(await tx.query("SELECT * FROM classes WHERE id=$1",[classId])).rows[0];
@@ -65,10 +66,29 @@ export async function validateTraining(rows:TrainingRow[],tx:DB):Promise<Dataset
  return {source:"pilot",kind:[...kinds][0] as "real"|"simulation",rubricVersions:[...rubrics].sort()};
 }
 
-export async function effectiveTraining(rows:TrainingRow[],tx:DB) {
+/** Pass `self` when predicting for a student who may also be a pilot participant. */
+export async function effectiveTraining(rows:TrainingRow[],tx:DB,self?:string) {
  rows=rows.filter(row=>row.instrument_version===PRETEST_INSTRUMENT_VERSION&&row.features.length===FEATURE_BOUNDS.length&&row.features.every((v,i)=>Number.isFinite(v)&&v>=FEATURE_BOUNDS[i][0]&&v<=FEATURE_BOUNDS[i][1]));
  const ids=rows.flatMap(row=>row.pilot_label_id?[row.pilot_label_id]:[]);
  if(!ids.length)return rows;
  const eligible=await eligibleLabels(tx,undefined,undefined,ids);
- return rows.filter(row=>!row.pilot_label_id||eligible.some(label=>label.id===row.pilot_label_id));
+ return rows.filter(row=>!row.pilot_label_id||eligible.some(label=>label.id===row.pilot_label_id&&label.user_id!==self));
+}
+
+/**
+ * Practice of the pilot participants behind an eligible training set. The activation time of the model version is the
+ * cutoff, so answers given later never change the reference during an experiment.
+ */
+export async function pilotPractice(rows:TrainingRow[],until:string,tx:DB):Promise<PracticeStudent[]> {
+ const {rows:answers}=await tx.query(`SELECT l.id,p.knn_label,m.kc_id,a.exercise_id,m.observed_correct,a.duration_ms FROM pilot_labels l
+ JOIN users u ON u.id=l.user_id JOIN current_pretests p ON p.user_id=l.user_id
+ JOIN mastery_log m ON m.user_id=l.user_id JOIN attempts a ON a.id=m.attempt_id
+ WHERE l.id=ANY($1::text[]) AND a.created_at>=u.consent_at AND a.created_at<=$2 ORDER BY l.id,m.created_at,m.id`,[rows.flatMap(row=>row.pilot_label_id??[]),until]);
+ const students=new Map<string,PracticeStudent>();
+ for(const row of answers){
+  const student:PracticeStudent=students.get(row.id)??{id:row.id,level:row.knn_label,steps:[]};
+  student.steps.push({kc_id:row.kc_id,exercise_id:row.exercise_id,correct:row.observed_correct,seconds:row.duration_ms/1000});
+  students.set(row.id,student);
+ }
+ return [...students.values()];
 }

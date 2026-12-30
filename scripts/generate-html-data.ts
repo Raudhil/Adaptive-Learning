@@ -3,13 +3,16 @@ import {closeSync,mkdirSync,openSync,readFileSync,writeFileSync,writeSync} from 
 import {join,relative} from "node:path";
 import {classify} from "../src/lib/adaptive/knn";
 import {predictCorrect} from "../src/lib/adaptive/bkt";
+import {PROFILE_VERSION,profileFeatures} from "../src/lib/adaptive/practice";
+import {simulatedBKT,simulatedPractice} from "../src/lib/adaptive/simulated-practice";
 import {defaultHtmlRubric,getHtmlComponents,HTML_KC_DEFINITIONS,HTML_KC_IDS} from "../src/lib/assessment/html-criteria";
 import {defaultConfig,pretestQuestions,seedKCs} from "../src/lib/seed-data";
 import type {Level} from "../src/lib/types";
 import {configSchema,trainingSchema} from "../src/lib/validation";
 import {bankSections} from "./bank-markdown";
-import {banks,featureVersion,medianTimes,points,practiceFeatures,seed,simulateHtml,type Point} from "./html-simulation";
-import {chooseNext,evaluatePractice,indexEvidence,nearest,nextResults,settings,suitable,toEvidence,weights,type Decision,type Evidence} from "./practice-knn";
+import {metrics,predictions} from "./bkt-evaluation";
+import {banks,collection,medianTimes,points,rawPractice,rawPracticeText,seed,simulateHtml,type Point} from "./html-simulation";
+import {config,decisions,evaluatePractice,referenceByKc,toStudent} from "./practice-knn";
 
 const folder=process.env.HTML_OUTPUT_DIR||join("output","knn-html-simulasi");
 const students=Number(process.env.HTML_STUDENTS||10_000);
@@ -44,7 +47,7 @@ const profileHeaders=["data_kind","student_id","split","instrument_version","sco
 write("pretest.csv",profileHeaders.join(",")+"\n"+histories.map(({profile,level})=>{
   const {reference,answers,split}=profile, [score_html,time_s,experience,prerequisite]=reference.features;
   return line(profileHeaders,{data_kind:"simulation",student_id:reference.id,split,instrument_version:reference.instrument_version,
-    score_html,time_s,experience,prerequisite,label:reference.label,knn_level:level,p_initial:defaultConfig.initialByLevel[level],
+    score_html,time_s,experience,prerequisite,label:reference.label,knn_level:level,p_initial:collection.initialByLevel[level],
     ...Object.fromEntries(answers.map((answer,i)=>["correct_"+pretestQuestions[i].kc,answer]))});
 }).join(""));
 const levels:Level[]=["pemula","menengah","mahir"];
@@ -64,7 +67,7 @@ function coldStart() {
 // Practice: one file per new KC. H01 keeps its own package, and its attempts feed P_H01 here.
 const practiceHeaders=["data_kind","student_id","split","kc_id","step","exercise_id","activity_type","difficulty","variant_id","criteria_version",
   "initial_level","p_before","predicted_correct","p_after","mastered","duration_s","hints_used","hint_norm","passed","observed_correct",
-  ...indicators,"correctness","efficiency","quality","total",...practiceFeatures,"prerequisites_mastered","decision_point",
+  ...indicators,"correctness","efficiency","quality","total",...profileFeatures,"prerequisites_mastered","decision_point",
   "next_exercise_id","next_activity_type","next_difficulty","next_observed_correct"];
 function practiceRow(point:Point,level:Level):Row {
   const {step:{exercise,variant,duration,hints,before,after,observed},next,features}=point, {id,grade}=variant!;
@@ -72,18 +75,16 @@ function practiceRow(point:Point,level:Level):Row {
   assert.ok(features.every(v=>v>=0&&v<=1));
   return {data_kind:"simulation",student_id:point.student_id,split:point.split,kc_id:point.kc,step:point.index+1,exercise_id:exercise.id,
     activity_type:exercise.activity_type,difficulty:exercise.difficulty,variant_id:id,criteria_version:grade.criteria_version,initial_level:level,
-    p_before:round(before),predicted_correct:round(predictCorrect(before,defaultConfig.bkt)),p_after:round(after),mastered:Number(after>=defaultConfig.masteryThreshold),
+    p_before:round(before),predicted_correct:round(predictCorrect(before,collection.bkt)),p_after:round(after),mastered:Number(after>=collection.masteryThreshold),
     duration_s:duration,hints_used:hints,hint_norm:round(hints/exercise.hints.length),passed:Number(correctness.score===1),observed_correct:observed,
     ...Object.fromEntries(grade.components.flatMap(c=>c.indicators.map(i=>[i.id,i.score]))),
     correctness:round(correctness.score),efficiency:efficiency?.score,quality:quality?.score,total:grade.total,
-    ...Object.fromEntries(practiceFeatures.map((name,i)=>[name,round(features[i])])),
+    ...Object.fromEntries(profileFeatures.map((name,i)=>[name,round(features[i])])),
     prerequisites_mastered:Number(point.prerequisites),decision_point:Number(point.decision),
     next_exercise_id:next?.exercise.id,next_activity_type:next?.exercise.activity_type,next_difficulty:next?.exercise.difficulty,next_observed_correct:next?.observed};
 }
-const demo=new Set(sim.demo.map(row=>row.id));
-const train:Evidence[]=[], small:Evidence[]=[], held={validation:[] as Decision[],test:[] as Decision[]};
 const perExercise=Object.fromEntries(Object.values(banks).flat().map(ex=>[ex.id,{kc_id:ex.kcs[0].id,title:ex.title,activity_type:ex.activity_type,
-  difficulty:ex.difficulty,attempts:0,passed:0,observedCorrect:0,medianSeconds:medians[ex.id]}]));
+  difficulty:ex.difficulty,attempts:0,passed:undefined as number|undefined,observedCorrect:0,medianSeconds:medians[ex.id]}]));
 const perKc=Object.fromEntries(HTML_KC_IDS.map(kc=>[kc,{attempts:0,observedCorrect:0,prerequisitesMastered:0,mastered:0,decisionPoints:0}]));
 const files=Object.fromEntries(newKcs.map(kc=>[kc,openSync(join(folder,`latihan-${kc.toLowerCase()}.csv`),"w")]));
 try {
@@ -91,30 +92,22 @@ try {
   const blocks=Object.fromEntries(newKcs.map(kc=>[kc,[] as string[]]));
   const flush=()=>{for(const kc of newKcs){writeSync(files[kc],blocks[kc].join(""));blocks[kc]=[];}};
   for(const [i,history] of histories.entries()){
-    const attempted=new Set<string>();
     for(const point of points(history,medians)){
       const {kc,step}=point, total=perKc[kc], item=perExercise[step.exercise.id];
-      attempted.add(step.exercise.id);
       item.attempts++;
       item.observedCorrect+=step.observed;
       total.attempts++;
       total.observedCorrect+=step.observed;
       if(!point.index){
         total.prerequisitesMastered+=Number(point.prerequisites);
-        total.mastered+=Number(history.steps[kc].some(s=>s.after>=defaultConfig.masteryThreshold));
+        total.mastered+=Number(history.steps[kc].some(s=>s.after>=collection.masteryThreshold));
       }
+      // The H01 package has its own rows and its own count of passed answers.
       if(kc!=="H01"){
-        item.passed+=Number(step.variant!.grade.components[0].score===1);
+        item.passed=(item.passed??0)+Number(step.variant!.grade.components[0].score===1);
         blocks[kc].push(line(practiceHeaders,practiceRow(point,history.level)));
       }
-      if(!point.decision)continue;
-      total.decisionPoints++;
-      if(point.split!=="train")held[point.split].push({point,allowed:suitable(kc,step.after,attempted)});
-      else {
-        const evidence=toEvidence(point);
-        train.push(evidence);
-        if(demo.has(point.student_id))small.push(evidence);
-      }
+      total.decisionPoints+=Number(point.decision);
     }
     if(i%500===499)flush();
   }
@@ -122,33 +115,24 @@ try {
 } finally {Object.values(files).forEach(closeSync);}
 assert.ok(Object.values(perExercise).every(item=>item.attempts===students));
 
-// The same 300 students as the built-in cold start reference, small enough to load in the app later.
-const {k,minSupport,minSuccess}=settings;
-const shared={data_kind:"simulation",feature_version:featureVersion,features:practiceFeatures,k,min_support:minSupport,min_success:minSuccess};
-const compact=small.map(row=>JSON.stringify({...row,features:row.features.map(round)}));
-write("referensi-latihan-300.json",JSON.stringify({...shared,mastery_threshold:defaultConfig.masteryThreshold,students:demo.size,time_medians_s:medians},null,2)
-  .slice(0,-2)+',\n  "rows": [\n    '+compact.join(",\n    ")+"\n  ]\n}\n");
+// The 300 students of the built-in cold start reference. The app stores this same file for the practice KNN.
+write("referensi-latihan-300.json",rawPracticeText(rawPractice(sim,histories)));
+const reference=referenceByKc(simulatedPractice);
+const held=(split:string)=>histories.filter(h=>h.profile.split===split).map(toStudent);
+const validation=held("validation"), test=held("test");
 
-// One worked example per KC. Every neighbor can be found in referensi-latihan-300.json.
-const reference=indexEvidence(small), titles=new Map(Object.values(banks).flat().map(ex=>[ex.id,ex.title]));
+// One worked example per KC, produced by the app's own fusion for a student outside the reference.
 const examples=HTML_KC_IDS.map(kc=>{
-  for(const {point,allowed} of held.test){
-    if(point.kc!==kc||point.step.observed)continue;
-    const query={student_id:point.student_id,exercise_id:point.step.exercise.id,features:point.features};
-    const neighbors=nearest(query,reference,k), choice=chooseNext(neighbors,k,allowed), weight=weights(neighbors);
-    if(!choice)continue;
-    const total=weight.reduce((a,b)=>a+b,0);
-    return {kc_id:kc,student:{...query,title:titles.get(query.exercise_id),observed_correct:point.step.observed,
-        features:Object.fromEntries(practiceFeatures.map((name,i)=>[name,round(point.features[i])]))},
-      suitable_exercises:Array.from(allowed),
-      neighbors:neighbors.map((n,i)=>({student_id:n.student_id,distance:round(n.distance),weight:round(weight[i]),observed_correct:n.observed_correct,
-        next_exercise_id:n.next_exercise_id,next_observed_correct:n.next_observed_correct})),
-      neighbors_failing_same_exercise:round(neighbors.reduce((sum,n,i)=>sum+weight[i]*(1-n.observed_correct),0)/total),
-      next_results:nextResults(neighbors).map(a=>({...a,success:round(a.success)})),
-      recommendation:{exercise_id:choice.exercise_id,title:titles.get(choice.exercise_id),support:choice.support,success:round(choice.success)}};
+  for(const student of test)for(const {kc_id,steps,advice:{exercise,reason,audit}} of decisions(student,reference)){
+    if(kc_id!==kc||steps.at(-1)!.correct||audit.used!=="knn+bkt")continue;
+    return {kc_id,student_id:student.id,answers:steps,profile:Object.fromEntries(profileFeatures.map((name,i)=>[name,round(audit.profile![i])])),
+      bkt_band:audit.band,neighbors:audit.neighbors.map(n=>({...n,distance:round(n.distance)})),neighbors_failing_too:round(audit.failing),
+      activities:audit.activities.map(a=>({...a,success:round(a.success)})),
+      recommendation:{exercise_id:exercise.id,title:exercise.title,activity_type:exercise.activity_type,difficulty:exercise.difficulty,reason}};
   }
   throw Error("Tidak ada contoh tetangga untuk "+kc);
 });
+const shared={data_kind:"simulation",features:profileFeatures,feature_version:PROFILE_VERSION,settings:config.fusion};
 json("contoh-tetangga.json",{...shared,method:"Euclidean",examples});
 
 const evidence=openSync(join(folder,"bukti-jawaban.jsonl"),"w");
@@ -162,14 +146,18 @@ try {
   }
 } finally {closeSync(evidence);}
 
-const full=indexEvidence(train);
+/** The same unseen students with the starting BKT values and with the values fitted on the 300 reference students. */
+const bktCheck=Object.fromEntries(HTML_KC_IDS.map(kc=>{
+  const answers=test.map(({level,steps})=>({start:config.initialByLevel[level],answers:steps.filter(s=>s.kc_id===kc).map(s=>s.correct)}));
+  const score=(params:typeof config.bkt)=>{const {auc,rmse}=metrics(predictions(answers,params));return {auc:round(auc!),rmse:round(rmse)};};
+  return [kc,{...simulatedBKT[kc],starting:score(config.bkt),fitted:score(simulatedBKT[kc])}];
+}));
 const summary={data_kind:"simulation",seed,students,splits:Object.fromEntries((["train","validation","test"] as const).map(split=>[split,sim.profiles.filter(p=>p.split===split).length])),
   attemptsInFiles:students*newKcs.reduce((sum,kc)=>sum+banks[kc].length,0),uniqueAnswers:sim.evidence.size,perKc,
   coldStart:coldStart(),
-  practice:{...shared,reference:{students:sim.training.length,rows:train.length},
-    validation:evaluatePractice(held.validation,full,settings.candidates),test:evaluatePractice(held.test,full,[k]),
-    testWith300:evaluatePractice(held.test,reference,[k])},
-  bkt:{...defaultConfig.bkt,initialByLevel:defaultConfig.initialByLevel,threshold:defaultConfig.masteryThreshold},
+  practice:{...shared,referenceStudents:simulatedPractice.length,validation:[3,5,7,9].map(k=>evaluatePractice(validation,reference,k)),test:evaluatePractice(test,reference,config.fusion!.k)},
+  bkt:{collection:{...collection.bkt,initialByLevel:collection.initialByLevel,threshold:collection.masteryThreshold},
+    app:{initialByLevel:config.initialByLevel,threshold:config.masteryThreshold,testStudents:test.length,perKc:bktCheck}},
   rubrics:Object.fromEntries(newKcs.map(kc=>[kc,{...defaultHtmlRubric(kc),analysis_version:kc.toLowerCase()+"-analysis-v1",indicators:getHtmlComponents(kc)}])),
   perExercise};
 json("ringkasan.json",summary);
@@ -184,5 +172,4 @@ for(const kc of newKcs){
     `Soal menulis dan menyunting HTML dinilai dengan kebenaran 60%, efisiensi 20%, dan kualitas kode 20%. Soal analisis berisi ${questions===4?"empat pertanyaan, masing-masing 25 poin":"tiga pertanyaan dengan nilai yang sama"}.`,
     ...bankSections(banks[kc],true)].join("\n\n")+"\n");
 }
-console.log(JSON.stringify({folder,perKc,uniqueAnswers:summary.uniqueAnswers,coldStart:summary.coldStart.accuracy,validation:summary.practice.validation,
-  test:summary.practice.test,testWith300:summary.practice.testWith300},null,1));
+console.log(JSON.stringify({folder,perKc,uniqueAnswers:summary.uniqueAnswers,coldStart:summary.coldStart.accuracy,practice:summary.practice,bkt:bktCheck},null,1));

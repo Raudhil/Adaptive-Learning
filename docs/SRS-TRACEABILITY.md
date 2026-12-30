@@ -28,10 +28,10 @@ Panduan operasional: [Panduan Penggunaan](PANDUAN-PENGGUNAAN.md). SRS bagian 10.
 | FR-18 | Hint 3 tingkat, jumlah server-side | Tersedia; API diuji. |
 | FR-19 | First-only BKT, full hint = observasi salah | Unit + integrasi lulus, retry tidak menambah mastery_log. |
 | FR-20 | mastery_log dengan before/after/prediksi/versi | Tersedia; endpoint history dan ekspor. |
-| FR-21 | Noisy-AND factors, soft evidence, variable elimination eksak | Unit hitung manual dan korelasi readiness lulus. |
-| FR-22 | Jumlah kegagalan beruntun → posterior prasyarat terlemah | Tersedia; parameter dapat diubah admin. |
-| FR-23 | JSON model_params berversi, bktByKc + edge weight | API aktivasi versi diperiksa. |
-| FR-24 | Frontier, kurikulum, peluang benar, anti-pengulangan | Deterministik dan unit-tested; pengulangan ditandai bila stok habis. |
+| FR-21 | Kesiapan KC dari prasyarat yang mencapai ambang penguasaan | BN ditunda sesuai rencana terbaru. Kode dan unit test BN disimpan tanpa memengaruhi pemilihan soal. |
+| FR-22 | Dua jawaban salah berturut-turut pada satu KC → materi KC sebelum soal berikutnya | Tersedia; batas `fusion.reviewAfter` dapat diubah admin. |
+| FR-23 | JSON model_params berversi, bktByKc, fusion + edge weight | API aktivasi versi diperiksa. |
+| FR-24 | KC siap pertama menurut kurikulum, tingkat soal dari BKT, jenis soal dari KNN latihan (`fusion-v1`), anti-pengulangan | Deterministik dan unit-tested; memakai BKT saja bila bukti tetangga kurang. |
 | FR-25 | Alasan rekomendasi Bahasa Indonesia | Tersedia di dasbor/hasil submit, log alasan disimpan. |
 | FR-26 | Pilihan materi/latihan bebas + selection attempt | Tersedia; identitas rekomendasi dicocokkan server. |
 | FR-27 | Control mengikuti urutan kurikulum dan ID latihan | Tersedia dan unit-tested; mode kelas dipilih sebelum studi. |
@@ -61,8 +61,9 @@ Panduan operasional: [Panduan Penggunaan](PANDUAN-PENGGUNAAN.md). SRS bagian 10.
 
 ## Pengujian yang tersedia
 
-- `tests/adaptive.test.ts`: hitungan BKT, weighted KNN/CV, BN eksak/joint evidence, determinisme/control, guard loop/rekursi, pseudonim/CSV.
+- `tests/adaptive.test.ts`: hitungan BKT, kalibrasi EM, weighted KNN/CV, BN eksak/joint evidence, determinisme/control, guard loop/rekursi, pseudonim/CSV.
+- `tests/fusion.test.ts`: profil tujuh fitur, pencarian mahasiswa serupa, tingkat soal dari BKT, jenis soal dari KNN, materi saat kesulitan, cadangan BKT.
 - `tests/learning.test.ts`: DB terpisah, pretest → first/retry/full hint → mastery/recommendation log, rollback transaksi.
 - `scripts/smoke.ts`: API black-box dan SSR menggunakan build produksi serta DB terpisah, tanpa mengubah data utama.
-- Skrip Python evaluasi AUC/RMSE + bootstrap peserta dan draft kalibrasi pyBKT disediakan; fitting nyata belum dijalankan.
+- `npm run bkt:calibrate` menghitung parameter BKT per KC dengan EM serta AUC/RMSE. Skrip Python evaluasi + bootstrap peserta dan pyBKT tetap tersedia sebagai pembanding. Fitting data nyata belum dijalankan.
 - Pemeriksaan browser dihentikan alat karena URL Chrome tidak dapat dipastikan. Tidak ada klaim tes DOM visual, sandbox lintas browser, SUS, atau beban telah lulus.

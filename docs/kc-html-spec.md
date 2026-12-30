@@ -1,6 +1,6 @@
 # Spesifikasi KC HTML, penilaian, BKT, dan KNN
 
-**Versi kerja 1.0 · 28 Desember 2026 · Live Code Pemrograman Web Adaptif**
+**Versi kerja 1.1 · 30 Desember 2026 · Live Code Pemrograman Web Adaptif**
 
 Dokumen ini menjadi acuan pengembangan latihan HTML SIMPUS-Mini. **Diagram pembimbing menentukan peran algoritma selama latihan.** *Bayesian Knowledge Tracing* (BKT) melacak penguasaan tiap konsep. *K-Nearest Neighbors* (KNN) mencari mahasiswa dengan riwayat serupa. Sistem menggabungkan keduanya untuk memilih bantuan atau latihan berikutnya.
 
@@ -21,7 +21,7 @@ Dokumen ini menjadi acuan pengembangan latihan HTML SIMPUS-Mini. **Diagram pembi
 
 Pembaruan penguasaan mahasiswa berlangsung saat latihan. Parameter model yang dipakai untuk satu keputusan tetap dapat ditelusuri. KNN tidak menulis ulang probabilitas BKT. **Bayesian Network (BN) ditunda untuk MVP.** Relasi prasyarat HTML tetap dipakai sebagai aturan kurikulum. Kelas kontrol mengikuti urutan tetap, meskipun hasilnya dicatat untuk analisis.
 
-**Saat ini.** [Layanan belajar](../src/lib/learning.ts) masih memakai KNN untuk penempatan awal, BKT dan [inferensi BN](../src/lib/adaptive/bayes-net.ts) untuk kesiapan. [Pemilih latihan](../src/lib/adaptive/recommender.ts) belum mencari tetangga selama latihan. [Simulasi H01](knn-h01-simulasi.md) dan [simulasi H02–H05](knn-html-simulasi.md) adalah data terpisah untuk percobaan. Bagian 5–6 mendefinisikan tujuan implementasi baru.
+**Saat ini.** [Layanan belajar](../src/lib/learning.ts) memakai KNN untuk penempatan awal dan BKT untuk penguasaan. [Pemilih latihan](../src/lib/adaptive/recommender.ts) memakai aturan prasyarat yang sama untuk H01–H05, lalu [modul penggabungan](../src/lib/adaptive/fusion.ts) memadukan BKT dengan KNN latihan. [Kode BN](../src/lib/adaptive/bayes-net.ts) disimpan untuk riwayat dan tidak memengaruhi pemilihan soal. Kelas simulasi memakai jawaban 300 mahasiswa buatan dari [simulasi H01](knn-h01-simulasi.md) dan [simulasi H02–H05](knn-html-simulasi.md). Kelas nyata hanya memakai data pilot yang layak.
 
 ## 2. Peta dan batas lima KC
 
@@ -184,6 +184,19 @@ Simpan prediksi **sebelum** melihat hasil. Terapkan transisi belajar sesudah obs
 
 Contoh dengan `p = 0,20`, `T = 0,15`, `S = 0,10`, `G = 0,20` menghasilkan prediksi 0,34. Jika benar, penguasaan menjadi 0,60. Jika salah dari keadaan awal yang sama, penguasaan menjadi sekitar 0,17576. Angka tersebut adalah contoh dari [fungsi BKT](../src/lib/adaptive/bkt.ts) dan parameter bawaan, belum merupakan hasil kalibrasi pilot.
 
+### Parameter per KC dan kalibrasi EM
+
+Bahan pembimbing meminta empat parameter untuk setiap konsep. `P(L₀)` mengikuti level awal mahasiswa. `P(T)`, `P(G)` dan `P(S)` dihitung per KC dengan algoritma *expectation–maximization* (EM) secara offline. Jalankan `npm run bkt:calibrate -- <ekspor percobaan.csv>` untuk membuat draf `bktByKc` beserta AUC dan RMSE. Tanpa berkas, skrip memakai data buatan bawaan. Skrip tidak membuka basis data dan tidak mengaktifkan model.
+
+| Kelas | Parameter yang dipakai |
+|---|---|
+| Simulasi | `bkt-simulasi-v1`, hasil EM dari 300 mahasiswa buatan. `P(T)` sebesar 0,068–0,093 menurut KC, `P(G)` 0,30 dan `P(S)` 0,20. |
+| Nyata | Nilai literatur `P(T) = 0,15`, `P(G) = 0,20` dan `P(S) = 0,10` sampai admin mengaktifkan `bktByKc` dari data pilot. |
+
+Nilai literatur dihitung setara sepuluh jawaban tambahan agar data kecil tidak menghasilkan nilai ekstrem. Skrip membatasi `P(G)` paling tinggi 0,30 dan `P(S)` paling tinggi 0,20. Kedua batas ini keputusan proyek dan perlu ditinjau ahli. Pada data buatan kedua nilai berhenti tepat di batas tersebut.
+
+Penguasaan 0,95 dari awal tercapai setelah 4, 3 dan 2 jawaban benar berturut-turut bagi pemula, menengah dan mahir di kelas simulasi. Dengan nilai literatur jumlahnya 3, 2 dan 2.
+
 ## 5. KNN untuk personalisasi latihan
 
 ### 5.1 Dua penggunaan KNN yang harus dibedakan
@@ -197,7 +210,7 @@ Contoh dengan `p = 0,20`, `T = 0,15`, `S = 0,10`, `G = 0,20` menghasilkan predik
 
 **Saat ini.** Instrumen `simpus-html-mcq-v1` berisi lima pertanyaan pilihan ganda. [KNN pretest](../src/lib/adaptive/knn.ts) menormalisasi skor 0–1, waktu 0–1.800 detik, pengalaman 1–5 dan nilai prasyarat 0–100 dengan min–maks. Nilai prasyarat yang kosong diisi 50 dengan penanda data hilang. Klasifikasi memakai jarak Euclidean dan suara berbobot kebalikan jarak.
 
-Konfigurasi bawaan repositori memakai `k=3`, `minTraining=15` dan `P(L₀)` sebesar 0,20 untuk pemula, 0,50 untuk menengah dan 0,80 untuk mahir. Nilai `k=9` dalam bimbingan merujuk pada eksperimen klasifikasi awal. Kedua nilai k tersebut tidak menetapkan jumlah tetangga untuk latihan. Jika referensi kurang dari `max(k, minTraining)`, aplikasi menyimpan klasifikasi sementara berbasis skor dan menahan rekomendasi adaptif sampai referensi cukup. Data sintetis bawaan hanya diperuntukkan bagi kelas simulasi.
+Konfigurasi bawaan repositori memakai `k=9`, `minTraining=15` dan `P(L₀)` sebesar 0,20 untuk pemula, 0,50 untuk menengah dan 0,75 untuk mahir. Nilainya mengikuti Bimbingan 5, kecuali 0,30 untuk KC lanjutan pada level menengah yang dibahas di akhir bagian 6. Konfigurasi yang sudah tersimpan di basis data tidak berubah sendiri. Nilai k ini hanya untuk penempatan awal. Jumlah tetangga latihan diatur terpisah pada `fusion.k`. Jika referensi kurang dari `max(k, minTraining)`, aplikasi menyimpan klasifikasi sementara berbasis skor dan menahan rekomendasi adaptif sampai referensi cukup. Data sintetis bawaan hanya diperuntukkan bagi kelas simulasi. Mahasiswa yang sedang dinilai selalu dikeluarkan dari referensi.
 
 **Usulan v1 untuk inisialisasi.** Pertahankan penempatan awal sebagai proses terpisah. Untuk KC dengan observasi, gunakan penguasaan yang sudah tersimpan. Untuk KC tanpa observasi, gunakan nilai awal sesuai level jika tersedia, kemudian parameter awal per KC atau parameter umum sebagai cadangan. Kekurangan tetangga latihan tidak menghalangi pembaruan BKT. Jangan mengganti riwayat penguasaan ketika hasil penempatan diperbarui.
 
@@ -221,17 +234,19 @@ Gunakan riwayat sejak awal sesi latihan yang sama, termasuk soal terbaru. Keluar
 
 Contoh tiga observasi pada H05 dengan hasil `[1, 0, 1]`, durasi `[60, 120, 90]` detik dan median masing-masing `[60, 60, 90]` memberi `error_rate = 1/3` dan `avg_time_rel = (0,5 + 2/3 + 0,5) / 3 ≈ 0,556`. Jangan mengisi durasi yang hilang dengan nol.
 
-ID, nama, email, kode mentah, kelompok eksperimen, nilai posttest dan kolom `next_*` tidak masuk perhitungan jarak. [Generator H01](../scripts/h01-simulation.ts) memakai 13 fitur termasuk rubrik, petunjuk dan durasi yang dibagi 1.200 detik. Pisahkan format simulasi itu dari vektor tujuh fitur lintas KC. [Data H02–H05](knn-html-simulasi.md) sudah memakai tujuh fitur di atas, dan [skrip pembandingnya](../scripts/practice-knn.ts) mengikuti aturan bagian 5.3 serta 6.
+ID, nama, email, kode mentah, kelompok eksperimen, nilai posttest dan kolom `next_*` tidak masuk perhitungan jarak. [Generator H01](../scripts/h01-simulation.ts) memakai 13 fitur termasuk rubrik, petunjuk dan durasi yang dibagi 1.200 detik. Pisahkan format simulasi itu dari vektor tujuh fitur lintas KC. Aplikasi menghitung vektor ini dengan versi `practice-7f-v1` di [practice.ts](../src/lib/adaptive/practice.ts). [Data H02–H05](knn-html-simulasi.md) dan [skrip pengujinya](../scripts/practice-knn.ts) memakai fungsi yang sama.
 
 ### 5.3 Referensi, jarak dan pemilihan k
 
-**Usulan v1.** Terapkan urutan berikut saat mencari tetangga.
+**Saat ini.** Aplikasi memakai urutan berikut saat mencari tetangga. Jarak dan nilai k masih perlu divalidasi dengan data pilot.
 
 1. Pisahkan data latih, validasi dan uji berdasarkan mahasiswa. Gunakan referensi pelatihan yang diizinkan, dengan persetujuan aktif untuk data penelitian. Keluarkan mahasiswa yang sedang dinilai. Pisahkan data nyata dari simulasi.
-2. Gunakan satu profil per mahasiswa lain tepat setelah soal dan versi yang sama pada KC yang sama. Cocokkan versi kurikulum, fitur dan model yang kompatibel. Gunakan hanya informasi yang tersedia pada langkah itu.
-3. Ambil riwayat yang tindakan berikutnya dan hasil validnya sudah tercatat sebelum batas waktu referensi. Gunakan nilai hasil tersebut hanya setelah memilih tetangga. Jangan memakai hasil yang belum diketahui saat keputusan dibuat atau memperbarui referensi eksperimen dari data uji.
+2. Gunakan satu titik per mahasiswa lain, yaitu saat keadaannya pada KC yang sama paling mirip dengan mahasiswa sekarang. Titik hanya sah jika prasyarat KC sudah dikuasai dan KC itu sendiri belum dikuasai. Hitung ulang penguasaan referensi dengan parameter BKT aktif agar kedua profil sebanding. Gunakan hanya informasi yang tersedia pada titik itu.
+3. Ambil riwayat yang soal berikutnya dan hasil validnya sudah tercatat sebelum batas waktu referensi. Untuk kelas nyata, batasnya adalah waktu aktivasi versi model. Gunakan nilai hasil tersebut hanya setelah memilih tetangga. Jangan memakai hasil yang belum diketahui saat keputusan dibuat atau memperbarui referensi eksperimen dari data uji.
 4. Hitung jarak Euclidean pada tujuh fitur berskala 0–1 dengan bobot fitur sama. Urutkan menurut jarak terkecil, lalu ID pseudonim stabil jika seri. Ambil k mahasiswa unik terdekat.
-5. Mulai uji dengan `k=5` sesuai contoh pada bahan pendamping hlm. 7. Bandingkan `k ∈ {3, 5, 7, 9}` pada validasi per mahasiswa. Abaikan kandidat yang tidak memiliki cukup referensi. Laporkan cakupan rekomendasi dan hasil validasi. Bekukan pilihan sebelum pengujian akhir.
+5. Nilai awal `k=5` mengikuti contoh pada bahan pendamping hlm. 7. Bandingkan `k ∈ {3, 5, 7, 9}` pada validasi per mahasiswa. Abaikan kandidat yang tidak memiliki cukup referensi. Laporkan cakupan rekomendasi dan hasil validasi. Bekukan pilihan sebelum pengujian akhir.
+
+**Alasan memakai titik per KC.** Usulan awal meminta soal yang sama persis. Dengan 18 soal per KC, saran hanya muncul pada sekitar 24% keputusan simulasi. Pencocokan per KC dengan jenis aktivitas sebagai tindakan menaikkannya menjadi sekitar 40%. Cara ini juga sesuai dengan contoh pembimbing, yaitu menyarankan jenis latihan yang berhasil bagi mahasiswa serupa.
 
 ```text
 d(x,z) = √(Σⱼ (xⱼ − zⱼ)²)       untuk dua profil dengan tujuh fitur
@@ -240,26 +255,33 @@ wᵢ = 1 bila dᵢ = 0, 0 selainnya  jika terdapat kecocokan persis
 hasil(a) = Σᵢ (wᵢ × yᵢ) / Σᵢ wᵢ  untuk tetangga yang menerima tindakan a
 ```
 
-`yᵢ` adalah observasi pertama pada soal berikutnya yang terkait dengan tindakan tersebut. Jika total bobot tindakan nol, abaikan tindakan itu. Untuk bantuan atau materi, gunakan hasil soal baru setelah bantuan pada KC yang sama dan kaitkan dengan ID tindakan. Jangan menyimpulkan efektivitas bantuan tanpa kaitan itu. Simpan jumlah mahasiswa pendukung bersama hasil berbobot. Kesamaan profil hanya memberi bukti pola historis.
+Tindakan `a` adalah jenis aktivitas soal berikutnya, misalnya melengkapi kode atau analisis. `yᵢ` adalah observasi pertama pada soal itu. Jika total bobot tindakan nol, abaikan tindakan itu. Aplikasi belum mencatat hasil belajar setelah materi dibaca. Karena itu tetangga tidak dipakai untuk menilai materi mana yang paling efektif. Jangan menyimpulkan efektivitas bantuan tanpa kaitan itu. Simpan jumlah mahasiswa pendukung bersama hasil berbobot. Kesamaan profil hanya memberi bukti pola historis.
 
 ## 6. Penggabungan keputusan BKT dan KNN
 
-**Usulan v1.** BKT menentukan kebutuhan dan rentang tantangan. KNN mengurutkan tindakan yang sesuai dengan kebutuhan itu. Probabilitas penguasaan dan hasil tetangga tidak dijumlahkan menjadi skor penguasaan baru. Batas 0,50 dan 0,80 serta aturan dukungan di bawah ini merupakan nilai awal pengujian. Ambang penguasaan 0,95 mengikuti proyek.
+**Saat ini (`fusion-v1`).** BKT menentukan tingkat soal. KNN menentukan jenis aktivitas pada tingkat itu. Probabilitas penguasaan dan hasil tetangga tidak dijumlahkan menjadi skor penguasaan baru. Batas 0,50 dan 0,80 serta aturan dukungan di bawah ini merupakan nilai awal pengujian. Admin dapat mengubahnya pada bagian `fusion` di parameter model. Ambang penguasaan 0,95 mengikuti proyek.
 
-| Keadaan KC | Bukti tetangga | Tindakan |
+| Keadaan KC | Dari BKT | Dari KNN |
 |---|---|---|
-| Rendah, `p < 0,50` | Banyak tetangga gagal pada langkah yang sama | Dahulukan soal lebih mudah, petunjuk bertahap atau penjelasan. Pilih bantuan yang diikuti keberhasilan bila ada bukti. |
-| Sedang, `0,50 ≤ p < 0,80` | Ada pola keberhasilan setelah remedial tertentu | Tawarkan materi itu dan soal sejenis yang belum dikerjakan. Jika tidak tersedia, pilih latihan setingkat. |
-| Tinggi, `0,80 ≤ p < 0,95` | Tetangga berhasil pada soal lebih menantang | Pilih soal baru yang lebih sulit dalam KC yang sama. Jangan melewati prasyarat. |
-| Dikuasai, `p ≥ 0,95` | Tidak memerlukan suara tetangga | Pindah ke KC berikutnya yang siap atau akhiri latihan jika semua KC dikuasai. |
+| Rendah, `p < 0,50` | Soal mudah | Jenis soal yang paling berhasil. Jika sebagian besar tetangga juga gagal, tampilkan materi KC lebih dulu. |
+| Sedang, `0,50 ≤ p < 0,80` | Soal sedang | Jenis soal yang paling berhasil bagi mahasiswa serupa. |
+| Tinggi, `0,80 ≤ p < 0,95` | Soal sulit | Jenis soal menantang yang berhasil dikerjakan mahasiswa serupa. |
+| Dikuasai, `p ≥ 0,95` | KC selesai | Tidak dipakai. Pindah ke KC berikutnya yang siap atau akhiri latihan jika semua KC dikuasai. |
 
-1. Pada mode adaptif, gunakan KC yang sedang dipelajari selama belum dikuasai dan masih ada kesempatan. Untuk KC baru, ambil KC belum dikuasai yang seluruh prasyarat HTML-nya mencapai 0,95. Gunakan urutan katalog jika ada beberapa pilihan. Untuk mode kontrol, ikuti urutan tetap.
-2. Batasi pilihan pada tindakan yang tersedia, sesuai KC dan kesulitan, dengan kontrak penilaian aktif. Prioritaskan soal yang belum pernah dinilai. Jangan otomatis membuka solusi lengkap.
-3. Sebagai batas awal, gunakan mayoritas berbobot di atas 0,50 untuk mengenali kegagalan bersama pada soal sekarang. Untuk menyarankan tindakan berdasarkan keberhasilan, minta sedikitnya dua tetangga berbobot positif pada tindakan yang sama dan `hasil(a) > 0,50`. Pilih hasil tertinggi, lalu dukungan terbanyak, lalu ID tindakan terkecil.
-4. Jika profil belum lengkap, jumlah tetangga kurang dari k atau bukti tindakan tidak cukup, gunakan BKT dan riwayat sendiri. Pada soal pertama, gunakan level awal jika tersedia. Selanjutnya pilih soal baru pada rentang yang sesuai dengan prediksi benar terdekat ke target konfigurasi, lalu ID soal. Catat alasan tanpa mengklaim adanya dukungan tetangga.
-5. Jika tidak ada soal baru yang sesuai, tawarkan materi atau soal baru dengan tingkat terdekat. Jika bank atau batas sesi habis, catat status belum mencapai penguasaan dan lanjutkan ke KC lain yang memenuhi syarat atau akhiri sesi. Jangan memaksa penguasaan menjadi 0,95 atau mengulang soal lama untuk menaikkan BKT.
+1. Pada mode adaptif, H01–H05 mengikuti aturan yang sama. Ambil KC pertama menurut urutan katalog yang belum dikuasai, masih memiliki soal baru dan seluruh prasyarat HTML-nya mencapai 0,95. Untuk mode kontrol, ikuti urutan tetap.
+2. Soal pertama setiap KC mengikuti level awal dari pretest. Setelah itu gunakan penggabungan ini. Pilih hanya soal yang belum pernah dinilai dengan kontrak penilaian aktif. Jika tingkat yang dibutuhkan habis, pilih tingkat terdekat. Jangan otomatis membuka solusi lengkap.
+3. Sarankan jenis aktivitas bila didukung sedikitnya dua tetangga berbobot positif dan `hasil(a) > 0,50`. Pilih hasil tertinggi, lalu dukungan terbanyak, lalu prediksi benar terdekat ke target konfigurasi, lalu ID soal.
+4. Jika profil belum lengkap, jumlah tetangga kurang dari k atau bukti tindakan tidak cukup, gunakan BKT dan riwayat sendiri. Pilih soal baru pada tingkat yang sesuai dengan prediksi benar terdekat ke target, lalu ID soal. Catat alasan tanpa mengklaim adanya dukungan tetangga.
+5. Tampilkan materi KC sebelum soal berikutnya jika dua jawaban terakhir pada KC itu salah. Arahan ini berasal dari Bimbingan 5. Tampilkan juga jika penguasaan rendah, jawaban terakhir salah dan bobot tetangga yang gagal lebih dari 0,50. Materi tidak menutup latihan dan tidak mengubah BKT.
+6. Jika soal baru suatu KC habis sebelum 0,95, catat status belum mencapai penguasaan dan lanjutkan ke KC lain yang siap. Jika tidak ada, arahkan mahasiswa untuk membahasnya bersama dosen. Jangan memaksa penguasaan menjadi 0,95 atau mengulang soal lama untuk menaikkan BKT.
 
-**Contoh keputusan.** Setelah soal H01 tingkat sedang, penguasaan H01 sebesar 0,42. Empat dari lima tetangga berjarak sama gagal pada soal tersebut. Tiga menerima latihan mudah A dengan hasil 1, 1, 0. Dua menerima latihan mudah B dengan hasil 1, 0. Jika keduanya tersedia, pilih A dengan bukti 2/3. Penguasaan H01 tetap 0,42 sampai ada observasi valid baru.
+**Contoh keputusan.** Penguasaan H01 seorang mahasiswa menjadi 0,25 setelah jawaban salah, sehingga BKT meminta soal mudah. Empat dari lima tetangga berjarak sama juga baru saja gagal, sehingga materi H01 ditampilkan. Pada soal berikutnya, tiga tetangga mengerjakan analisis kode dengan hasil 1, 1, 0. Dua lainnya melengkapi kode dengan hasil 1, 0. Sistem memilih soal analisis tingkat mudah dengan bukti 2/3. Penguasaan H01 tetap 0,25 sampai ada observasi valid baru.
+
+**Perlu keputusan pembimbing.** Tiga hal dari Bimbingan 5 belum diterapkan.
+
+- **Batas soal per KC.** Bimbingan memberi contoh enam soal. Mahasiswa yang berhenti sebelum 0,95 tidak akan memenuhi prasyarat KC berikutnya, sehingga perlu diputuskan apa yang terjadi setelah batas tercapai.
+- **Mahasiswa mahir.** Bimbingan menyebut pengecualian prasyarat. Saat ini mahasiswa mahir tetap harus menguasai prasyarat, dengan penguasaan awal 0,75 agar lebih cepat selesai.
+- **Level menengah.** Bimbingan menyebut penguasaan awal 0,50 untuk KC dasar dan 0,30 untuk KC lanjutan. Pembagian dasar dan lanjutan untuk H01–H05 belum ditetapkan, sehingga semua KC memakai 0,50.
 
 ## 7. Pencatatan dan kriteria penerimaan
 
@@ -282,6 +304,7 @@ Gunakan transaksi untuk perubahan yang saling bergantung. Pertahankan keunikan o
 | Jawaban dan prior identik, waktu berbeda | Penguasaan BKT identik. Fitur waktu KNN dapat berbeda. |
 | Ubah hasil masa depan tanpa mengubah profil hingga t | Jarak dan urutan tetangga tetap sama untuk kumpulan referensi yang sama |
 | Tetangga kurang, jarak nol, seri, data dicabut atau bank habis | Keputusan deterministik, tidak ada pembagian dengan nol, alasan tercatat dan sesi dapat berakhir |
+| Dua jawaban terakhir pada satu KC salah | Materi KC ditampilkan sebelum soal berikutnya. Penguasaan tidak berubah karena materi. |
 | Kelas kontrol | Urutan soal tetap meskipun penguasaan atau hasil tetangga berbeda |
 
 Untuk evaluasi BKT, ukur AUC dan RMSE antara prediksi sebelum jawaban dan observasi sebenarnya pada mahasiswa uji terpisah. Untuk klasifikasi awal, laporkan akurasi, presisi, recall dan F1 per kelas. Untuk rekomendasi latihan, laporkan cakupan, frekuensi penggunaan cadangan dan keberhasilan pada soal berikutnya. Nilai dampak pembelajaran melalui perbandingan kelas adaptif dan kontrol. Pisahkan hasil simulasi, pilot dan eksperimen.

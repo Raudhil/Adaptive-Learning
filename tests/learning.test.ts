@@ -7,7 +7,7 @@ process.env.DATABASE_URL="";
 import { db,transaction,json,closeDB,store } from "../src/lib/db";
 import { seedKCs,seedExercises,seedSolutions,defaultConfig,pretestQuestions } from "../src/lib/seed-data";
 import { installCurriculum } from "../src/lib/curriculum-install";
-import { submitPretest,recordAttempt,buildRecommendation } from "../src/lib/learning";
+import { submitPretest,recordAttempt,buildRecommendation,requireAssignment } from "../src/lib/learning";
 import { simulatedReference } from "../src/lib/adaptive/simulated-pretest";
 import { getH05RubricConfig,saveH05Rubric,getRubricConfig } from "../src/lib/assessment/rubric-config";
 test("Integration: pretest → attempt → first-only BKT → audit; full hint; transaction rollback",async()=>{
@@ -21,17 +21,17 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
   const answers=Object.fromEntries(pretestQuestions.map(q=>[q.id,(q.answer+1)%4]));
   const pretest=await submitPretest("student",answers,[10],1,null);assert.equal(pretest.method,"distance-weighted-knn");assert.equal(pretest.label,"pemula");
   assert.equal(pretest.next.exercise_id,"simpus-h01-1-v3");
-  assert.equal(pretest.neighbors.length,3);
-  const perfect=Object.fromEntries(pretestQuestions.map(q=>[q.id,q.answer]));
-  for(const [student,experience,prerequisite,level,task] of [
-   ["intermediate",3,null,"menengah",4],["advanced",5,99,"mahir",7]
+  assert.equal(pretest.neighbors.length,9);
+  const correct=(n:number)=>Object.fromEntries(pretestQuestions.map((q,i)=>[q.id,i<n?q.answer:(q.answer+1)%4]));
+  for(const [student,score,experience,prerequisite,level,task] of [
+   ["intermediate",3,3,null,"menengah",4],["advanced",5,5,99,"mahir",7]
   ] as const){
    await db.query("INSERT INTO users(id,email,name,role,password_hash) VALUES($1,$2,$1,'student','test')",[student,student+"@test.local"]);
    await db.query("INSERT INTO enrollments(user_id,class_id) VALUES($1,'course')",[student]);
-   const placed=await submitPretest(student,perfect,[10],experience,prerequisite);
+   const placed=await submitPretest(student,correct(score),[10],experience,prerequisite);
    assert.equal(placed.label,level);
    assert.equal(placed.next.exercise_id,`simpus-h01-${task}-v3`);
-   assert.equal(placed.neighbors.length,3);
+   assert.equal(placed.neighbors.length,9);
   }
   const request=(kc:string)=>transaction(tx=>buildRecommendation("student",tx,kc));
   assert.equal((await request("H01")).exercise_id,pretest.next.exercise_id);
@@ -41,12 +41,21 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
   await assert.rejects(()=>submitPretest("student",answers,[1],1,null),/sekali/);
   const ex=seedExercises[0];await db.query("INSERT INTO drafts(user_id,exercise_id,code) VALUES('student',$1,$2)",[ex.id,json(ex.starter_code)]);
   const input={exercise_id:ex.id,code:seedSolutions[ex.id],tests_result:ex.tests.map(t=>({id:t.id,passed:true})),selection:"manual"};
-  const first=await recordAttempt("student",input);assert.equal(first.is_first,true);assert.ok(Math.abs(first.mastery[0].p_after-.6)<1e-12);
+  const first=await recordAttempt("student",input);assert.equal(first.is_first,true);assert.ok(Math.abs(first.mastery[0].p_after-(.4+.6*.093))<1e-12,"a simulation class uses the fitted H01 values");
   const second=await recordAttempt("student",input);assert.equal(second.is_first,false);assert.equal(second.mastery.length,0);
   assert.equal((await db.query("SELECT * FROM mastery_log")).rows.length,1);
-  const recs=(await db.query("SELECT * FROM recommendations ORDER BY created_at DESC")).rows;assert.ok(recs.length>=3);assert.equal(recs[0].inputs.param_version,(await db.query("SELECT version FROM model_params WHERE active=true")).rows[0].version);
-  const nextEx=seedExercises[1];await db.query("INSERT INTO drafts(user_id,exercise_id,code,hints_used) VALUES('student',$1,$2,3)",[nextEx.id,json(nextEx.starter_code)]);
+  const recs=(await db.query("SELECT * FROM recommendations ORDER BY created_at DESC")).rows;assert.ok(recs.length>=3);assert.equal(recs[0].inputs.param_version,(await db.query("SELECT version FROM model_params WHERE active=true")).rows[0].version+"+bkt-simulasi-v1");
+  // The full fusion evidence is stored for the audit. The student only receives the reason.
+  const {algorithm,fusion}=recs[0].inputs;
+  assert.deepEqual([algorithm,fusion.band,fusion.neighbors.length,fusion.reference.students],["fusion-v1","rendah",5,300]);
+  assert.ok(fusion.neighbors.every((n:any)=>n.id.startsWith("sim-h01-")));
+  assert.ok(!JSON.stringify(second.next).includes("sim-h01-")&&!("fusion" in second.next));
+  assert.deepEqual(second.next.materials,[]);
+  const nextEx=seedExercises.find(e=>e.id===second.next.exercise_id)!;assert.equal(nextEx.difficulty,.3);await db.query("INSERT INTO drafts(user_id,exercise_id,code,hints_used) VALUES('student',$1,$2,3)",[nextEx.id,json(nextEx.starter_code)]);
   const full=await recordAttempt("student",{...input,exercise_id:nextEx.id,code:seedSolutions[nextEx.id],tests_result:nextEx.tests.map(t=>({id:t.id,passed:true}))});assert.equal(full.full_hint,true);assert.ok(full.mastery[0].p_after<full.mastery[0].p_before);
+  // Low mastery and similar students failing too: easier work plus the KC material.
+  assert.match(full.next.reason,/Penguasaan H01 kamu rendah .*Baca materi H01 dulu/);
+  assert.deepEqual(full.next.materials?.map(m=>m.type),["text","code"]);
   await assert.rejects(()=>recordAttempt("student",{...input,tests_result:[{id:"fake",passed:true}]}),/sesuai/);
   await assert.rejects(()=>transaction(async tx=>{await tx.query("UPDATE users SET name='CHANGED' WHERE id='student'");throw new Error("rollback");}),/rollback/);
   assert.equal((await db.query("SELECT name FROM users WHERE id='student'")).rows[0].name,"Student");
@@ -57,6 +66,21 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
   assert.equal(duplicate.assessment?.components.find(c=>c.key==="efficiency")?.points,15);
   assert.deepEqual(duplicate.mastery,[]);
   assert.equal((await db.query("SELECT context->'assessment' AS assessment FROM attempts WHERE id=$1",[first.id])).rows[0].assessment.total,100);
+  // A beginner who masters H01 moves on, although the other KCs still hold their low starting value.
+  await db.query("INSERT INTO users(id,email,name,role,password_hash) VALUES('steady','steady@test.local','Steady','student','test')");
+  await db.query("INSERT INTO enrollments(user_id,class_id) VALUES('steady','course')");
+  let step=(await submitPretest("steady",answers,[10],1,null)).next;
+  const h01:string[]=[];
+  while(step.kc_id==="H01"&&h01.length<8){
+   const task=seedExercises.find(e=>e.id===step.exercise_id)!;h01.push(task.id);
+   await db.query("INSERT INTO drafts(user_id,exercise_id,code) VALUES('steady',$1,$2)",[task.id,json(task.starter_code)]);
+   step=(await recordAttempt("steady",{exercise_id:task.id,code:seedSolutions[task.id],tests_result:task.tests.map(t=>({id:t.id,passed:true})),selection:"recommended"})).next;
+  }
+  assert.deepEqual([h01.length,step.kc_id],[4,"H02"],"four correct answers master H01 and open H02");
+  assert.deepEqual(h01.map(id=>seedExercises.find(e=>e.id===id)!.difficulty),[.3,.3,.5,.7],"the level follows mastery");
+  // Exercises issued by the previous rule version stay open.
+  await db.query("UPDATE recommendations SET inputs=jsonb_set(inputs,'{algorithm}','\"guided-v2\"') WHERE user_id='steady'");
+  assert.equal((await requireAssignment("steady",step.exercise_id!)).exercise_id,step.exercise_id);
   // Set up ready prerequisite states for the independent rubric fixtures below.
   await db.query("UPDATE mastery_states SET p_learned=.99 WHERE user_id='student'");
   for(const kcId of ["H02","H03","H04"]){
@@ -120,7 +144,7 @@ test("Integration: pretest → attempt → first-only BKT → audit; full hint; 
   const upgraded=(await db.query("SELECT * FROM current_pretests WHERE user_id='waiting'")).rows[0];
   assert.equal(upgraded.method,"distance-weighted-knn");
   assert.equal(upgraded.audit.original.method,"score-fallback");
-  assert.equal(upgraded.audit.initialMastery.H01,.8);
+  assert.equal(upgraded.audit.initialMastery.H01,.75);
   assert.equal(upgraded.audit.initialMastery.H02,.63);
   assert.deepEqual(upgraded.answers,answers);
   await setTraining(reference.map(r=>({...r,label:"pemula"})));

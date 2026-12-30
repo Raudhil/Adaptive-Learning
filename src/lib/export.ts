@@ -10,3 +10,7 @@ export function csvCell(value:unknown) {
  return '"'+text.replaceAll('"','""')+'"';
 }
 export function toCSV(headers:string[],rows:unknown[][]) {return '\uFEFF'+[headers,...rows].map(r=>r.map(csvCell).join(",")).join("\r\n");}
+/** Research keeps the distances and results of the practice neighbors, but never who they are. */
+export function withoutNeighborIds(inputs:any) {
+ return inputs?.fusion?{...inputs,fusion:{...inputs.fusion,neighbors:inputs.fusion.neighbors.map(({id,...neighbor}:any)=>neighbor)}}:inputs;
+}
