@@ -8,7 +8,7 @@ export type RecommendationInput = {
   config: ModelConfig; mode: "adaptive"|"control";
   requestedKc?: string; initialLevel?: Level;
   recent: string[]; attempted: string[];
-  /** Own first valid answers, and the reference students for practice KNN. Without a reference BKT decides alone. */
+  /** Own answers that updated BKT, and the reference students for practice KNN. Without a reference BKT decides alone. */
   steps?: PracticeStep[]; reference?: PracticeReference;
 };
 export function recommend(input: RecommendationInput) {
@@ -59,5 +59,5 @@ export function recommend(input: RecommendationInput) {
   }
   // Only a student who asks for a finished KC gets an old exercise again.
   const repeat=!!exercise&&attempted.includes(exercise.id);
-  return {kc_id:target.id,exercise_id:exercise?.id??null,predicted:exercise?prediction(exercise):null,repeat,reason:mode==="control"?`Kelas kontrol mengikuti urutan tetap: ${target.name}.`:`Semua soal ${target.name} sudah pernah dikerjakan. Soal ini untuk mengulang dan tidak mengubah penguasaan.`};
+  return {kc_id:target.id,exercise_id:exercise?.id??null,predicted:exercise?prediction(exercise):null,repeat,reason:mode==="control"?`Kelas kontrol mengikuti urutan tetap: ${target.name}.`:`Semua soal ${target.name} sudah pernah dikerjakan. Soal ini untuk mengulang. Penguasaan hanya berubah jika kamu memperbaiki jawaban pertama yang salah tanpa membuka hint.`};
 }

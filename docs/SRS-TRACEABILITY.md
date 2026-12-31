@@ -26,7 +26,7 @@ Panduan operasional: [Panduan Penggunaan](PANDUAN-PENGGUNAAN.md). SRS bagian 10.
 | FR-16 | Harness DOM/JS, hasil per tes, Worker JS murni | Kode tersedia; DOM runtime/browser belum diverifikasi, lihat NFR-07. |
 | FR-17 | Attempt kode/hasil/hint/waktu/first/selection/snapshot model | API dan penyimpanan diuji. Hasil tes dilaporkan klien. |
 | FR-18 | Hint 3 tingkat, jumlah server-side | Tersedia; API diuji. |
-| FR-19 | First-only BKT, full hint = observasi salah | Unit + integrasi lulus, retry tidak menambah mastery_log. |
+| FR-19 | BKT dari percobaan pertama, full hint = observasi salah, perbaikan tanpa hint = satu observasi benar tambahan | Unit + integrasi lulus (`tests/correction.test.ts`), retry lain tidak menambah mastery_log. |
 | FR-20 | mastery_log dengan before/after/prediksi/versi | Tersedia; endpoint history dan ekspor. |
 | FR-21 | Kesiapan KC dari prasyarat yang mencapai ambang penguasaan | BN ditunda sesuai rencana terbaru. Kode dan unit test BN disimpan tanpa memengaruhi pemilihan soal. |
 | FR-22 | Dua jawaban salah berturut-turut pada satu KC → materi KC sebelum soal berikutnya | Tersedia; batas `fusion.reviewAfter` dapat diubah admin. |

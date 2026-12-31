@@ -42,12 +42,15 @@ async function handle(request:Request,context:Context) {
    await createSession(userId);return ok({next:roleHomePath(input.role)},201);
   }
   if (route==="auth/login"&&method==="POST") {
-   const input=z.object({email:z.email(),password:z.string().min(1).max(72)}).parse(await body(request)),email=input.email.toLowerCase();
-   await checkRateLimit(`login:${email}`);
-   const {rows}=await db.query("SELECT id,password_hash,role FROM users WHERE email=$1",[email]);
+   const input=z.object({email:z.string().trim().max(254).pipe(z.union([z.email(),z.string().regex(/^[a-zA-Z0-9_-]+$/)])),password:z.string().min(1).max(72)}).parse(await body(request));
+   const identifier=input.email.toLowerCase();
+   const {rows}=await db.query(identifier.includes("@")
+    ?"SELECT id,email,password_hash,role FROM users WHERE email=$1"
+    :"SELECT id,email,password_hash,role FROM users WHERE id=$1 AND role='admin'",[identifier]);
+   await checkRateLimit(`login:${rows[0]?.email??identifier}`);
    // Constant-cost hash comparison for unknown email as well.
    const valid=await compare(input.password,rows[0]?.password_hash??"$2b$12$y0G71n8SRM1DsVroLCG6kuKwG4MnMZ8n.uq.VzUjSrM9dPIVjdaFu");
-   if (!rows[0]||!valid) throw new HttpError(401,"Email atau kata sandi salah.");
+   if (!rows[0]||!valid) throw new HttpError(401,"Email, ID admin, atau kata sandi salah.");
    await createSession(rows[0].id);return ok({next:roleHomePath(rows[0].role)});
   }
   if (route==="auth/logout"&&method==="POST") {await destroySession();return ok({next:"/login"});}

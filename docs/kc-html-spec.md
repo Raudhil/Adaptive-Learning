@@ -1,6 +1,6 @@
 # Spesifikasi KC HTML, penilaian, BKT, dan KNN
 
-**Versi kerja 1.2 · 31 Desember 2026 · Live Code Pemrograman Web Adaptif**
+**Versi kerja 1.3 · 31 Desember 2026 · Live Code Pemrograman Web Adaptif**
 
 Dokumen ini menjadi acuan pengembangan latihan HTML SIMPUS-Mini. **Diagram pembimbing menentukan peran algoritma selama latihan.** *Bayesian Knowledge Tracing* (BKT) melacak penguasaan tiap konsep. *K-Nearest Neighbors* (KNN) mencari mahasiswa dengan riwayat serupa. Sistem menggabungkan keduanya untuk memilih bantuan atau latihan berikutnya.
 
@@ -65,7 +65,7 @@ Rujukan kode tersedia di [definisi rubrik dan kontrak](../src/lib/assessment/htm
 
 ## 3. Rubrik tiga komponen
 
-Rubrik ini berlaku untuk jawaban berupa kode. Pada soal analisis, setiap pertanyaan mewakili satu indikator kebenaran. H01, H04 dan H05 memiliki empat pertanyaan masing-masing 25 poin. H02 dan H03 memiliki tiga pertanyaan dengan nilai yang sama. Server menilai setiap pilihan. Pengiriman yang belum lengkap ditolak. Observasi BKT positif memerlukan semua jawaban benar pada percobaan pertama tanpa solusi lengkap. Efisiensi dan kualitas penulisan tidak diukur untuk analisis.
+Rubrik ini berlaku untuk jawaban berupa kode. Pada soal analisis, setiap pertanyaan mewakili satu indikator kebenaran. H01, H04 dan H05 memiliki empat pertanyaan masing-masing 25 poin. H02 dan H03 memiliki tiga pertanyaan dengan nilai yang sama. Server menilai setiap pilihan. Pengiriman yang belum lengkap ditolak. Observasi pertama BKT bernilai 1 jika semua jawaban benar tanpa solusi lengkap. Efisiensi dan kualitas penulisan tidak diukur untuk analisis.
 
 ### Bobot awal untuk seluruh KC
 
@@ -142,25 +142,31 @@ Contoh uji regresi H02 soal 2 menggunakan solusi lengkap dengan satu perubahan d
 
 ## 4. Observasi dan pembaruan BKT
 
-**Unit observasi adalah percobaan valid pertama setiap mahasiswa pada setiap ID latihan.** Soal lain dalam KC yang sama memberi kesempatan observasi baru. Muat ulang, hasil pengiriman ulang dan perubahan versi bobot tidak membuka kesempatan baru. Versi soal yang benar-benar baru memiliki ID tersendiri.
+**Unit observasi adalah percobaan valid pertama setiap mahasiswa pada setiap ID latihan.** Jawaban pertama yang salah dapat ditambah satu observasi perbaikan. Soal lain dalam KC yang sama memberi kesempatan observasi baru. Muat ulang, pengiriman ulang lainnya dan perubahan versi bobot tidak membuka kesempatan baru. Versi soal yang benar-benar baru memiliki ID tersendiri.
 
 ```text
 passed = seluruh tes wajib lulus DAN seluruh indikator C bernilai 1
 observed_correct = passed DAN solusi penuh belum dibuka
+perbaikan = passed DAN observasi pertama 0 DAN belum pernah diperbaiki DAN tidak ada petunjuk yang dibuka
 ```
 
-Terapkan rumus observasi hanya setelah validitas dan status percobaan pertama dipastikan. Petunjuk 1–2 memberi arahan. Petunjuk ke-3 pada bank saat ini membuka solusi lengkap. Gunakan riwayat petunjuk yang tersimpan di server, termasuk setelah halaman dimuat ulang.
+Terapkan `observed_correct` pada percobaan pertama dan `perbaikan` pada pengiriman berikutnya, setelah validitasnya dipastikan. Petunjuk 1–2 memberi arahan. Petunjuk ke-3 pada bank saat ini membuka solusi lengkap. Gunakan riwayat petunjuk yang tersimpan di server, termasuk setelah halaman dimuat ulang.
 
 | Kejadian | Observasi | Dampak pada penguasaan |
 |---|---|---|
 | Pertama, lulus, tanpa petunjuk atau hanya petunjuk 1–2 | 1 | Perbarui KC utama satu kali |
 | Pertama, ada tes gagal karena jawaban atau C kurang dari 1 | 0 | Perbarui KC utama satu kali |
 | Pertama, solusi penuh telah dibuka, termasuk jika lulus | 0 | Perbarui KC utama satu kali |
-| Pengiriman valid berikutnya untuk soal yang sama | Tidak ada | Simpan nilai dan umpan balik, pertahankan penguasaan |
+| Berikutnya, lulus tanpa membuka petunjuk apa pun setelah observasi pertama 0 | 1 | Perbarui KC utama satu kali lagi, paling banyak sekali per soal |
+| Pengiriman valid lain untuk soal yang sama | Tidak ada | Simpan nilai dan umpan balik, pertahankan penguasaan |
 | Pratinjau, simpan draf atau buka petunjuk tanpa mengirim | Tidak ada | Belum ada observasi |
 | Tes tidak lengkap, evaluator rusak atau gangguan infrastruktur terkonfirmasi | Tidak valid | Abaikan untuk BKT dan KNN, izinkan percobaan valid pertama |
 
 **Nilai, kelulusan teknis dan penguasaan adalah tiga keluaran berbeda.** Nilai 95 karena format kurang tepat dapat menghasilkan observasi 1 jika semua tes dan C sempurna. Nilai 100 setelah membuka solusi penuh menghasilkan 0. Waktu respons, E, Q dan nilai akhir tidak masuk rumus BKT. Waktu tetap dicatat untuk KNN dan evaluasi efisiensi belajar.
+
+**Perbaikan tanpa petunjuk.** Observasi 0 tetap tersimpan. Perbaikan menambah satu observasi 1 dengan rumus dan parameter yang sama. Contoh H01 di kelas simulasi dari 20%: jawaban salah menjadi 15%, lalu perbaikan menjadi 39%. Jawaban pertama yang benar menghasilkan 46%. Mahasiswa yang selalu salah dulu lalu memperbaiki berhenti pada 70–85% menurut KC, sehingga ambang 95% tetap memerlukan jawaban pertama yang benar. Kalibrasi EM, AUC dan RMSE memakai observasi pertama saja.
+
+**Perlu keputusan pembimbing.** Bimbingan 5 menit 09:21 hanya mencatat benar jika seluruh tes lulus pada percobaan pertama. Penambahan perbaikan diminta pemilik proyek pada 31 Desember 2026 dan belum disetujui pembimbing. Pada soal analisis, penjelasan jawaban tampil setelah pengiriman pertama. Perbaikannya tetap dihitung, tetapi merupakan bukti yang lebih lemah.
 
 **Usulan v1 untuk gangguan.** Pisahkan kegagalan sistem dari jawaban salah yang dapat dibuktikan. Jika penyebab timeout belum jelas, tandai untuk pemeriksaan dan jangan habiskan kesempatan pertama. Simpan insiden teknis terpisah dari percobaan valid. Jika server sudah menyimpan pengiriman tetapi respons terputus, kembalikan hasil tersimpan saat permintaan yang sama diulang. Jangan memberikan transisi belajar kedua.
 
@@ -228,7 +234,7 @@ X(t) = [P_H01, P_H02, P_H03, P_H04, P_H05, avg_time_rel, error_rate]
 | `avg_time_rel` | Rata-rata waktu relatif dari percobaan valid pertama pada KC yang sedang dianalisis hingga langkah t. | 0–1 |
 | `error_rate` | Jumlah observasi BKT bernilai 0 dibagi jumlah seluruh observasi sah pada KC itu hingga t. Solusi penuh masuk pembilang. | 0–1 |
 
-Gunakan riwayat sejak awal sesi latihan yang sama, termasuk soal terbaru. Keluarkan pretest, posttest, draf, pengiriman ulang dan insiden teknis. Penguasaan lima KC tetap membawa keadaan awal yang sah. Hitung profil referensi dengan aturan dan versi yang sama.
+Gunakan riwayat sejak awal sesi latihan yang sama, termasuk soal terbaru. Keluarkan pretest, posttest, draf, insiden teknis dan pengiriman ulang tanpa observasi. Perbaikan tanpa petunjuk masuk penguasaan dan `error_rate`. Waktunya tidak dihitung karena mencakup percobaan pertama. Perbaikan milik mahasiswa referensi tidak pernah menjadi soal berikutnya. Penguasaan lima KC tetap membawa keadaan awal yang sah. Hitung profil referensi dengan aturan dan versi yang sama.
 
 **Waktu relatif.** Ubah `duration_ms` menjadi detik. Untuk setiap soal versi `j`, hitung median durasi positif `m_j` hanya dari data latih yang layak sebelum batas waktu referensi. Bekukan median bersama versi fitur. Untuk durasi positif `d_j`, gunakan `r_j = d_j / (d_j + m_j)`. Rata-ratakan nilai `r_j` yang tersedia. Durasi sama dengan median memberi 0,5 dan dua kali median memberi 0,667. Abaikan durasi hilang atau median yang tidak tersedia pada perhitungan waktu saja. Jika tidak ada waktu terukur atau observasi sah, gunakan rekomendasi BKT tanpa KNN.
 
@@ -273,7 +279,7 @@ Tindakan `a` adalah jenis aktivitas soal berikutnya, misalnya melengkapi kode at
 3. Sarankan jenis aktivitas bila sedikitnya dua tetangga berbobot positif **berhasil** pada jenis itu dan `hasil(a) > 0,50`. Satu keberhasilan tidak cukup, sekalipun berasal dari tetangga terdekat. Pilih hasil tertinggi, lalu tetangga berhasil terbanyak, lalu prediksi benar terdekat ke target konfigurasi, lalu ID soal.
 4. Jika profil belum lengkap, jumlah tetangga kurang dari k atau bukti tindakan tidak cukup, gunakan BKT dan riwayat sendiri. Lakukan hal yang sama jika soal baru dari jenis yang disarankan sudah habis pada tingkat itu. Pilih soal baru pada tingkat yang sesuai dengan prediksi benar terdekat ke target, lalu ID soal. Bedakan kedua alasan itu pada layar dan catatan: bukti belum cukup, atau soal jenis yang disarankan sudah habis.
 5. Tampilkan materi KC sebelum soal berikutnya jika dua jawaban terakhir pada KC itu salah. Arahan ini berasal dari Bimbingan 5. Tampilkan juga jika penguasaan rendah, jawaban terakhir salah dan bobot tetangga yang gagal lebih dari 0,50. Materi tidak menutup latihan dan tidak mengubah BKT.
-6. Jika soal baru suatu KC habis sebelum 0,95, catat status belum mencapai penguasaan dan lanjutkan ke KC lain yang siap. Jika tidak ada, arahkan mahasiswa untuk membahasnya bersama dosen. Jangan memaksa penguasaan menjadi 0,95 atau mengulang soal lama untuk menaikkan BKT.
+6. Jika soal baru suatu KC habis sebelum 0,95, catat status belum mencapai penguasaan dan lanjutkan ke KC lain yang siap. Jika tidak ada, arahkan mahasiswa untuk membahasnya bersama dosen. Jangan memaksa penguasaan menjadi 0,95 atau merekomendasikan soal lama untuk menaikkan BKT.
 
 **Contoh keputusan.** Penguasaan H01 seorang mahasiswa menjadi 0,25 setelah jawaban salah, sehingga BKT meminta soal mudah. Empat dari lima tetangga berjarak sama juga baru saja gagal, sehingga materi H01 ditampilkan. Pada soal berikutnya, tiga tetangga mengerjakan analisis kode dengan hasil 1, 1, 0. Dua lainnya melengkapi kode dengan hasil 1, 0. Sistem memilih soal analisis tingkat mudah karena dua dari tiga tetangga berhasil. Melengkapi kode tidak disarankan karena hanya satu tetangga yang berhasil. Penguasaan H01 tetap 0,25 sampai ada observasi valid baru.
 
@@ -288,19 +294,20 @@ Tindakan `a` adalah jenis aktivitas soal berikutnya, misalnya melengkapi kode at
 
 | Data | Yang harus dapat ditelusuri |
 |---|---|
-| Percobaan | ID internal, waktu, KC dan soal berversi, hasil tes, validitas, alasan kegagalan, petunjuk, percobaan pertama, nilai komponen dan versi rubrik |
+| Percobaan | ID internal, waktu, KC dan soal berversi, hasil tes, validitas, alasan kegagalan, petunjuk, percobaan pertama, perbaikan yang dihitung, nilai komponen dan versi rubrik |
 | BKT | ID percobaan, KC utama, `p_before`, `predicted_correct`, `observed_correct`, `p_after` dan versi parameter |
 | KNN dan rekomendasi | Mode kelas, waktu keputusan, versi fitur dan referensi, profil, k, jarak, dukungan per tindakan, pilihan, alasan dan status penggunaan cadangan |
 | Tahap belajar | ID rekomendasi yang diikuti, hasil berikutnya, batas waktu data latih, versi kalibrasi, metrik validasi dan tanggal aktivasi |
 
-Gunakan transaksi untuk perubahan yang saling bergantung. Pertahankan keunikan observasi pertama per pasangan mahasiswa–soal. Jangan tampilkan identitas tetangga kepada mahasiswa. Ekspor penelitian hanya memuat data yang diizinkan setelah persetujuan, memakai pseudonim dan mengecualikan kode mentah. Tinjau ulang kelayakan data saat persetujuan berubah.
+Gunakan transaksi untuk perubahan yang saling bergantung. Pertahankan keunikan observasi pertama per pasangan mahasiswa–soal dan paling banyak satu perbaikan. Jangan tampilkan identitas tetangga kepada mahasiswa. Ekspor penelitian hanya memuat data yang diizinkan setelah persetujuan, memakai pseudonim dan mengecualikan kode mentah. Tinjau ulang kelayakan data saat persetujuan berubah.
 
 | Uji penerimaan | Hasil yang diharapkan |
 |---|---|
 | Solusi, kode awal dan kode kosong seluruh 90 soal | 100, 0 dan 0 dengan bobot awal |
 | Salah hubungan label saja | H05 tetap 100. H02 soal 2 menargetkan 90 sesuai usulan pencegahan penalti ganda. |
-| Salah lalu benar pada ID sama | Satu observasi 0, satu transisi, kedua hasil pengiriman tetap tersedia |
-| Dua pengiriman valid bersamaan pada ID sama | Hanya pengiriman pertama yang diterima dalam transaksi menghasilkan observasi dan transisi |
+| Salah lalu benar tanpa petunjuk pada ID sama | Observasi 0 lalu 1, dua transisi, kedua hasil pengiriman tetap tersedia. Perbaikan berikutnya tidak dihitung. |
+| Salah lalu benar setelah petunjuk dibuka | Satu observasi 0, satu transisi, kedua hasil pengiriman tetap tersedia |
+| Dua pengiriman valid bersamaan pada ID sama | Diproses bergantian. Tercatat satu observasi pertama dan paling banyak satu perbaikan. |
 | Gangguan sistem lalu jawaban benar tanpa solusi | Tidak ada observasi untuk gangguan. Jawaban sah pertama menghasilkan 1. |
 | Jawaban dan prior identik, waktu berbeda | Penguasaan BKT identik. Fitur waktu KNN dapat berbeda. |
 | Ubah hasil masa depan tanpa mengubah profil hingga t | Jarak dan urutan tetangga tetap sama untuk kumpulan referensi yang sama |

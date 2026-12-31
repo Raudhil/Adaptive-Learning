@@ -58,9 +58,13 @@ test("pilot provenance: approved rubrics, owner access, cohort isolation, immuta
    await db.query(`INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,created_at) VALUES($1,'real',$1,'{}',$2,'[]',0,90000,true,'recommended',${when})`,["task-"+i,correct]);
    await db.query(`INSERT INTO mastery_log(id,user_id,kc_id,attempt_id,p_before,p_after,predicted_correct,observed_correct,param_version,created_at) VALUES($1,'real','H01',$1,.2,.3,.4,$2,'test',${when})`,["task-"+i,correct]);
   }
+  // The first answer was wrong and later corrected. The correction belongs to the history, without a time of its own.
+  await db.query("INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,created_at) VALUES('fix-0','real','task-0','{}',true,'[]',0,240000,false,'recommended',now()-interval '170 minutes')");
+  await db.query("INSERT INTO mastery_log(id,user_id,kc_id,attempt_id,p_before,p_after,predicted_correct,observed_correct,param_version,created_at) VALUES('fix-0','real','H01','fix-0',.2,.3,.4,true,'test',now()-interval '170 minutes')");
   const now=new Date().toISOString(),yesterday=new Date(Date.now()-36e5*20).toISOString();
   assert.deepEqual(await pilotPractice(real.training,now,db),[{id:second.id,level:"mahir",steps:[
-   {kc_id:"H01",exercise_id:"task-0",correct:false,seconds:90},{kc_id:"H01",exercise_id:"task-1",correct:true,seconds:90}]}]);
+   {kc_id:"H01",exercise_id:"task-0",correct:false,seconds:90},{kc_id:"H01",exercise_id:"task-0",correct:true,seconds:0,correction:true},
+   {kc_id:"H01",exercise_id:"task-1",correct:true,seconds:90}]}]);
   assert.deepEqual(await pilotPractice(real.training,yesterday,db),[]);
   assert.deepEqual(await pilotPractice([{...real.training[0],pilot_label_id:undefined}],now,db),[],"a manual reference has no practice history");
   assert.equal((await transaction(tx=>effectiveTraining(real.training,tx,"sim"))).length,1);

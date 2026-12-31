@@ -118,7 +118,7 @@ export async function verifyUI(origin:string,cookie:string,reachKC:(kc:string)=>
   await editor.fill(formatted);
   await page.getByRole("button",{name:"Jalankan tes & kirim",exact:false}).click();
   await page.getByRole("heading",{name:"Nilai evaluasi H05: 100 / 100",exact:true}).waitFor({timeout:15000});
-  await page.getByText("Percobaan tambahan dicatat. Penguasaan BKT tetap memakai observasi pertama latihan ini.",{exact:true}).waitFor();
+  await page.getByText("Percobaan tambahan dicatat. Penguasaan tidak berubah.",{exact:true}).waitFor();
   await page.getByText("Rincian indikator (1 · 0,5 · 0)",{exact:true}).click();
   await page.screenshot({path:"output/validation/h05-weighted-assessment.png",fullPage:true});
   await verifyFeedback("H05",formatted.replace("<label","<form>\n  <label"),"87,5","Form perlu 1, ditemukan 2");
@@ -169,11 +169,18 @@ export async function verifyUI(origin:string,cookie:string,reachKC:(kc:string)=>
    await page.setViewportSize({width:1280,height:840});
    await send.click();
    await page.getByText(`Nilai evaluasi ${kc}: ${oneWrong} / 100`,{exact:true}).waitFor();
+   await page.getByText("Percobaan pertama dicatat dan model penguasaan diperbarui. Perbaiki tanpa membuka hint agar perbaikanmu ikut dihitung.",{exact:true}).waitFor();
    await page.screenshot({path:`output/validation/${kc.toLowerCase()}-analysis.png`,fullPage:true});
    await select(0,key[0]);
    await send.click();
    await page.getByText(`Nilai evaluasi ${kc}: 100 / 100`,{exact:true}).waitFor();
-   await page.getByText(/Percobaan tambahan dicatat/).waitFor();
+   await page.getByText("Jawabanmu sudah benar tanpa hint. Perbaikan ini dihitung dan penguasaan diperbarui.",{exact:true}).waitFor();
+   await page.screenshot({path:`output/validation/${kc.toLowerCase()}-correction.png`,fullPage:true});
+   // Opening a hint afterwards changes nothing about a counted correction, and a second repeat adds nothing.
+   await page.getByRole("button",{name:/Buka hint/}).click();
+   await page.getByText("Hint sudah dibuka: jika jawaban pertamamu salah, perbaikannya tidak menambah penguasaan.",{exact:true}).waitFor();
+   await send.click();
+   await page.getByText("Percobaan tambahan dicatat. Penguasaan tidak berubah.",{exact:true}).waitFor();
   }
   await page.goto(origin+"/history");await page.getByRole("heading",{name:"Riwayat kurikulum lama",exact:true}).waitFor();
   assert.deepEqual(errors,[]);

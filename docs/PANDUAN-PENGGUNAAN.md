@@ -166,11 +166,12 @@ Label tersimpan dalam `pretest_results.knn_label`, tetapi belum ada kartu level 
 | Pengiriman pertama untuk satu latihan | Memperbarui penguasaan konsep terkait dengan BKT |
 | Semua test case lulus tanpa membuka seluruh hint | Dicatat sebagai observasi benar untuk BKT |
 | Ada test case gagal, atau seluruh hint sudah dibuka | Dicatat sebagai observasi salah untuk BKT |
-| Mengirim ulang latihan yang sama | Riwayat bertambah, tetapi penguasaan BKT tidak diperbarui lagi |
+| Jawaban pertama salah, lalu diperbaiki sampai benar tanpa membuka hint | Menambah satu observasi benar, paling banyak sekali per latihan |
+| Pengiriman ulang lainnya | Riwayat bertambah, tetapi penguasaan BKT tidak diperbarui lagi |
 
 Contoh dengan parameter awal: penguasaan H01 dari 20% menjadi 60% setelah pengiriman pertama yang benar tanpa hint penuh. Kelas simulasi memakai parameter yang dihitung per konsep, sehingga hasilnya sekitar 46%. Ini bukan nilai dosen dan bukan kenaikan label dari pemula menjadi menengah.
 
-Jika pengiriman pertama gagal, perbaiki kode untuk memahami kesalahan. Untuk memperoleh observasi penguasaan baru, kerjakan **latihan berbeda** pada konsep tersebut. Sekadar mengulang ID latihan yang sama tidak menaikkan penguasaan.
+Jika pengiriman pertama gagal, perbaiki kode **tanpa membuka hint**. Contoh H01 di kelas simulasi: 20% turun menjadi 15% setelah jawaban salah, lalu naik menjadi 39% setelah diperbaiki. Hasil ini tetap di bawah jawaban yang langsung benar. Setelah itu, kerjakan **latihan berbeda** pada konsep tersebut untuk memperoleh observasi baru.
 
 ### C. Arti status di dasbor
 
@@ -254,7 +255,7 @@ Tabel ini membedakan kebutuhan yang sudah memiliki alur penggunaan dan bagian ya
 | FR-01-04: akun, peran, kelas | Tersedia; mahasiswa/dosen dapat mendaftar | Buat kelas, lalu bagikan kode |
 | FR-05-08: pretest dan profil awal | Tersedia setelah gabung kelas; label tersimpan | Kenali nama Asesmen awal; tambahkan tampilan label bila diperlukan |
 | FR-09: data latih KNN | Form admin dan pemilihan k tersedia | Siapkan data berlabel ahli; bawaan masih memakai aturan skor |
-| FR-15-20: latihan, tes, log, BKT | Tersedia; BKT dari pengiriman pertama tiap latihan | Siapkan latihan berbeda, bukan hanya mengulang soal yang sama |
+| FR-15-20: latihan, tes, log, BKT | Tersedia; BKT dari pengiriman pertama dan perbaikan tanpa hint | Siapkan latihan berbeda, bukan hanya mengulang soal yang sama |
 | FR-21-27: prasyarat dan rekomendasi | Adaptif/kontrol tersedia | Sepakati parameter dan prosedur tiap kelompok |
 | FR-28-30: dasbor mahasiswa/dosen | Peta progres dan heatmap tersedia | Pakai untuk pendampingan, bukan langsung menjadi nilai akhir |
 | FR-31: ekspor penelitian | CSV dengan persetujuan dan pseudonim | Konfigurasikan akses dan prosedur pencocokan data |
@@ -291,7 +292,7 @@ Tabel ini membedakan kebutuhan yang sudah memiliki alur penggunaan dan bagian ya
 | Pretest saya ada di mana? | Menu Asesmen awal atau `/pretest`; jika sudah selesai, tidak dapat dikirim ulang |
 | Kode kelas tidak ditemukan | Salin KODE GABUNG dari kelas yang dipilih pada akun dosen |
 | Saya sudah mengetik, mengapa dosen belum melihat perubahan? | Klik Jalankan tes & kirim; setelah itu muat ulang halaman dosen |
-| Mengapa persen tidak naik setelah memperbaiki jawaban? | BKT hanya memakai pengiriman pertama tiap latihan; coba latihan berbeda |
+| Mengapa persen tidak naik setelah memperbaiki jawaban? | Perbaikan dihitung sekali per latihan dan hanya jika tidak ada hint yang dibuka; coba latihan berbeda |
 | Mengapa soal lulus tetapi penguasaan turun? | Jika semua hint dibuka pada pengiriman pertama, observasi BKT dihitung salah |
 | Di mana level 1/2/3 saya? | Label awal belum ditampilkan di dasbor; gunakan penjelasan dan akses ekspor pada bagian 4 dan 6 |
 | Di mana input nilai dosen dan posttest? | Kedua fitur belum tersedia; penilaian latihan sekarang otomatis |

@@ -13,7 +13,7 @@ export type FusionInput={
   kc:KC; mastery:Record<string,number>; config:ModelConfig;
   /** New exercises of this KC, and the activity type of every known exercise. */
   exercises:Exercise[]; activityOf:Parameters<typeof neighborEvidence>[1];
-  /** The student's own first valid answers, oldest first. */
+  /** The student's own answers that updated BKT, oldest first. */
   steps:PracticeStep[]; reference?:PracticeReference;
   /** Distance to the target chance of success. It only orders exercises without neighbor evidence. */
   fit:(exercise:Exercise)=>number;

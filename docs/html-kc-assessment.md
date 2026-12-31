@@ -142,7 +142,7 @@ Setiap KC memiliki 18 soal, yaitu enam jenis aktivitas pada tiga tingkat kesulit
 | Menulis dari awal | 7 · Buat form pencarian buku | 11 · Buat form registrasi petugas | 15 · Buat form tambah buku lengkap |
 | Analisis kode | 16 · Baca form tambah buku | 17 · Telusuri form tambah anggota | 18 · Audit form tambah buku |
 
-Soal 1–15 memakai editor dan rubrik tiga komponen. Soal 16–18 menampilkan sumber tetap dan pertanyaan pilihan ganda, satu untuk setiap indikator correctness. H01, H04 dan H05 memiliki empat pertanyaan masing-masing 25 poin. H02 dan H03 memiliki tiga pertanyaan dengan nilai yang sama. Tidak ada nilai format atau efisiensi untuk jawaban pilihan ganda. Semua jawaban wajib diisi sebelum pengiriman. Server memeriksa pilihan dan mengembalikan penjelasan per indikator. Seperti pada soal kode, observasi BKT positif memerlukan kelulusan penuh pada percobaan pertama tanpa hint solusi.
+Soal 1–15 memakai editor dan rubrik tiga komponen. Soal 16–18 menampilkan sumber tetap dan pertanyaan pilihan ganda, satu untuk setiap indikator correctness. H01, H04 dan H05 memiliki empat pertanyaan masing-masing 25 poin. H02 dan H03 memiliki tiga pertanyaan dengan nilai yang sama. Tidak ada nilai format atau efisiensi untuk jawaban pilihan ganda. Semua jawaban wajib diisi sebelum pengiriman. Server memeriksa pilihan dan mengembalikan penjelasan per indikator. Seperti pada soal kode, observasi pertama BKT bernilai benar jika lulus penuh tanpa hint solusi.
 
 H01 memakai ID `simpus-h01-1-v3` sampai `simpus-h01-18-v3`, dengan indikator `h01-criteria-v4` untuk kode dan `h01-analysis-v1` untuk analisis. H02–H05 memakai ID berakhiran v2, misalnya `simpus-h02-1-v2` sampai `simpus-h02-18-v2`, dengan indikator v3 untuk kode dan `h02-analysis-v1` sampai `h05-analysis-v1` untuk analisis. ID, instruksi dan solusi H01 nomor 1–9 serta H02–H05 nomor 1–3 tidak berubah. Nilai kesulitan 0,3/0,5/0,7 adalah usulan yang masih perlu dikalibrasi.
 
@@ -164,7 +164,7 @@ Server menghitung skor dari kode mahasiswa. Nilai dan rubrik disimpan dalam `att
 
 ## 5. Penguasaan BKT dan riwayat
 
-Nilai evaluasi /100 dan probabilitas penguasaan BKT merupakan keluaran berbeda. Untuk HTML bawaan, observasi benar memerlukan seluruh tes lulus **dan** seluruh indikator correctness terpenuhi. Efisiensi dan kualitas kode tidak langsung mengubah observasi benar/salah BKT. Aturan observasi pertama per latihan serta penggunaan hint penuh tetap berlaku. Pengiriman H05 hanya memperbarui penguasaan H05; kesiapan KC lain dapat berubah melalui hubungan prasyarat, tanpa mengubah probabilitas penguasaannya.
+Nilai evaluasi /100 dan probabilitas penguasaan BKT merupakan keluaran berbeda. Untuk HTML bawaan, observasi benar memerlukan seluruh tes lulus **dan** seluruh indikator correctness terpenuhi. Efisiensi dan kualitas kode tidak langsung mengubah observasi benar/salah BKT. Jawaban pertama tiap latihan menjadi observasi dan hint penuh membuatnya salah. Jawaban pertama yang salah lalu diperbaiki tanpa hint menambah satu observasi benar, paling banyak sekali per latihan. Pengiriman H05 hanya memperbarui penguasaan H05; kesiapan KC lain dapat berubah melalui hubungan prasyarat, tanpa mengubah probabilitas penguasaannya.
 
 Rekomendasi latihan menggabungkan BKT dan KNN. BKT menentukan tingkat soal dan KNN menentukan jenis aktivitas. Keduanya tidak mengubah nilai evaluasi. Lihat [aturan penggabungan](kc-html-spec.md#6-penggabungan-keputusan-bkt-dan-knn).
 

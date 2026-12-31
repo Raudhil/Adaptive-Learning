@@ -4,7 +4,7 @@ import { updateBKT, predictCorrect } from "./adaptive/bkt";
 import { simulatedReference, seed } from "./adaptive/simulated-pretest";
 import { classify } from "./adaptive/knn";
 import { prerequisiteReadiness } from "./adaptive/prerequisites";
-import { practiceReference, type PracticeStep } from "./adaptive/practice";
+import { observedStep, practiceReference } from "./adaptive/practice";
 import { SIMULATED_BKT_VERSION, simulatedBKT, simulatedPractice } from "./adaptive/simulated-practice";
 import { FUSION_VERSION } from "./adaptive/fusion";
 import { recommend } from "./adaptive/recommender";
@@ -123,8 +123,8 @@ export async function buildRecommendation(userId:string,tx:DB=db,requestedKc?:st
 /** Own answers and those of the reference students. A control class never uses them. */
 async function practiceEvidence(userId:string,course:Record<string,unknown>,params:Awaited<ReturnType<typeof getConfig>>,nodes:KC[],tx:DB) {
  if(course.mode!=="adaptive")return {steps:[]};
- const {rows}=await tx.query("SELECT m.kc_id,a.exercise_id,m.observed_correct,a.duration_ms FROM mastery_log m JOIN attempts a ON a.id=m.attempt_id WHERE m.user_id=$1 ORDER BY m.created_at,m.id",[userId]);
- const steps=rows.map((r):PracticeStep=>({kc_id:r.kc_id,exercise_id:r.exercise_id,correct:r.observed_correct,seconds:r.duration_ms/1000}));
+ const {rows}=await tx.query("SELECT m.kc_id,a.exercise_id,m.observed_correct,a.duration_ms,a.is_first FROM mastery_log m JOIN attempts a ON a.id=m.attempt_id WHERE m.user_id=$1 ORDER BY m.created_at,m.id",[userId]);
+ const steps=rows.map(observedStep);
  const {training}=await referenceStudents(userId,course,params.values,tx),ids=new Set(training.map(r=>r.id));
  const students=[...simulatedPractice.filter(s=>ids.has(s.id)),...await pilotPractice(training,params.created_at,tx)];
  return {steps,reference:students.length?practiceReference(students,nodes,params.values):undefined};
@@ -174,11 +174,15 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
   const fullHint=exercise.hints.length>0&&hints>=exercise.hints.length;
   const {rows:earlier}=await tx.query("SELECT id FROM attempts WHERE user_id=$1 AND exercise_id=$2 LIMIT 1",[userId,exercise.id]);
   const first=!earlier.length, attemptId=id(),params=await classConfig(course,tx);
+  // A wrong first answer stays in the log. Fixing it without any hint adds one correct observation, once per exercise.
+  const {rows:observations}=await tx.query("SELECT m.observed_correct FROM mastery_log m JOIN attempts a ON a.id=m.attempt_id WHERE a.user_id=$1 AND a.exercise_id=$2",[userId,exercise.id]);
+  const fixable=hints===0&&(first||observations.length>0&&observations.every(o=>!o.observed_correct));
+  const correction=!first&&fixable&&passed;
   const duration=Math.max(0,Math.min(2147483647,Date.now()-new Date(drafts[0].started_at).getTime()));
   const selection="recommended";
-  await tx.query("INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",[attemptId,userId,exercise.id,json(input.code),passed,json(tests),hints,duration,first,selection,json({param_version:params.version,curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,evaluator:exercise.evaluator,exerciseSnapshot:exercise,assessment,fullHint,source:exercise.analysis?"server-analysis":"client-reported",recommendation_id:recommendation?.id??null})]);
+  await tx.query("INSERT INTO attempts(id,user_id,exercise_id,code,passed,tests_result,hints_used,duration_ms,is_first,selection,context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",[attemptId,userId,exercise.id,json(input.code),passed,json(tests),hints,duration,first,selection,json({param_version:params.version,curriculum_version:CURRICULUM_VERSION,instrument_version:PRETEST_INSTRUMENT_VERSION,active_modules:ACTIVE_MODULES,evaluator:exercise.evaluator,exerciseSnapshot:exercise,assessment,fullHint,correction,source:exercise.analysis?"server-analysis":"client-reported",recommendation_id:recommendation?.id??null})]);
   const updates=[];
-  if (first) for (const kc of exercise.kcs) {
+  if (first||correction) for (const kc of exercise.kcs) {
    const {rows}=await tx.query("SELECT p_learned FROM mastery_states WHERE user_id=$1 AND kc_id=$2",[userId,kc.id]);
    const before=rows[0]?.p_learned??params.values.bkt.initial,bkt=params.values.bktByKc[kc.id]??params.values.bkt;
    const observed=passed&&!fullHint,after=updateBKT(before,observed,bkt,kc.weight);
@@ -188,6 +192,6 @@ export async function recordAttempt(userId:string,input:{exercise_id:string;code
   }
   await tx.query("UPDATE recommendations SET accepted=true WHERE id=$1 AND user_id=$2",[recommendation.id,userId]);
   const next=await buildRecommendation(userId,tx);
-  return {id:attemptId,analysisResults:exercise.analysis?tests:undefined,passed,is_first:first,full_hint:fullHint,mastery:updates,next,assessment,param_version:params.version};
+  return {id:attemptId,analysisResults:exercise.analysis?tests:undefined,passed,is_first:first,correction,can_correct:fixable&&!passed,full_hint:fullHint,mastery:updates,next,assessment,param_version:params.version};
  });
 }

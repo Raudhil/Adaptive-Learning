@@ -48,7 +48,7 @@ H02–H05 memeriksa kode asli melalui `target-source.ts` dan `grade-targets.ts`.
 
 Halaman KC mahasiswa memuat nama, Uji Pemahaman, penjelasan dan satu tombol **Kerjakan latihan**. Setelah pengiriman, workspace menampilkan nilai dan rincian sesuai jenis aktivitas. Dosen/admin mengelola rubrik melalui **Kelola konten → Konsep & rubrik → pilih H01-H05 → Bobot nilai evaluasi**. Definisi dan batas KC tampil bersama indikator. Bobot dapat diubah per KC dengan total wajib 100%; perubahan hanya berlaku untuk pengiriman berikutnya, dengan riwayat versi. Indikator tetap mengikuti evaluator.
 
-Bagian **Prasyarat belajar** terpisah dari bobot nilai. KC terbuka setelah semua prasyaratnya dikuasai. Angka 0,9 disimpan untuk Bayesian Network yang sedang ditunda. Pembaruan penguasaan BKT tetap menggunakan observasi pertama per latihan dan aturan hint penuh. Observasi benar HTML mensyaratkan tes lulus dan correctness penuh. Nilai evaluasi /100 tidak langsung menjadi probabilitas BKT; pengiriman hanya memperbarui penguasaan KC utama.
+Bagian **Prasyarat belajar** terpisah dari bobot nilai. KC terbuka setelah semua prasyaratnya dikuasai. Angka 0,9 disimpan untuk Bayesian Network yang sedang ditunda. Pembaruan penguasaan BKT memakai jawaban pertama tiap latihan dan aturan hint penuh. Jawaban pertama yang salah lalu diperbaiki tanpa hint menambah satu observasi benar. Observasi benar HTML mensyaratkan tes lulus dan correctness penuh. Nilai evaluasi /100 tidak langsung menjadi probabilitas BKT; pengiriman hanya memperbarui penguasaan KC utama.
 
 Migrasi H01 menandai tiga latihan v1 dan v2 sebagai versi terdahulu melalui `superseded_by`. Riwayat percobaan, draf, penguasaan dan bobot aktif dosen tetap tersimpan. Buka katalog setelah server memuat versi baru. Setiap soal H01 v3 mempunyai satu kesempatan observasi BKT per mahasiswa.
 
@@ -101,7 +101,7 @@ Alur awal: dosen membuat kelas → membagikan kode → mahasiswa mendaftar dan b
 - Pretest HTML + profil pengalaman, normalisasi 4 fitur, weighted KNN atau fallback skor, audit tetangga, dan CV k ganjil melalui admin.
 - Editor HTML/CSS/JS, autocomplete, pratinjau debounce 400 ms, konsol, draft server dan pemulihan lokal, hint bertingkat, tes DOM/JS.
 - Cakupan aktif 5 KC HTML, 10 materi dan 90 latihan. Katalog lengkap 25 KC tetap tersimpan; modul lain dinonaktifkan sementara. Instrumen tetap memerlukan validasi ahli/pilot.
-- BKT hanya observasi pertama tiap latihan; hint penuh menghasilkan observasi salah. Parameter tersedia per KC dan dihitung dengan EM secara offline. Riwayat menyimpan versi parameter. Bobot Q-matrix memakai fractional likelihood; perlu disepakati dalam metodologi.
+- BKT memakai observasi pertama tiap latihan; hint penuh menghasilkan observasi salah. Jawaban pertama yang salah lalu diperbaiki tanpa hint menambah satu observasi benar, paling banyak sekali per latihan. Parameter tersedia per KC dan dihitung dengan EM secara offline. Riwayat menyimpan versi parameter. Bobot Q-matrix memakai fractional likelihood; perlu disepakati dalam metodologi.
 - Gabungan KNN dan BKT (`fusion-v2`) untuk memilih soal berikutnya, materi sebelum mencoba lagi, dan aturan prasyarat 95%. Kode Bayesian Network disimpan untuk riwayat tanpa memengaruhi pemilihan soal. Graf prasyarat menolak siklus.
 - Rekomendasi deterministik, mode kontrol urutan tetap, serta log input, jarak tetangga, snapshot graf/latihan, dan versi model.
 - Heatmap kelas dan penanda risiko; CRUD konsep/prasyarat, materi, latihan/test case; konfigurasi model berversi dan manajemen peran.

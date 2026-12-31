@@ -10,7 +10,7 @@ import {defaultConfig} from "../src/lib/seed-data";
 import {crossValidate,metrics,predictions} from "./bkt-evaluation";
 
 type Row={student:string; kc:string; before:number; correct:boolean};
-/** Only first valid answers carry a BKT observation. The export is already sorted by time. */
+/** Only first valid answers count. A correction after feedback says less about guessing and slipping. The export is already sorted by time. */
 function readExport(file:string):Row[] {
   const [header,...lines]=readFileSync(file,"utf8").replace(/^\uFEFF/,"").split(/\r?\n/).filter(Boolean)
     .map(line=>Array.from(line.matchAll(/"((?:[^"]|"")*)"/g),m=>m[1].replaceAll('""','"')));

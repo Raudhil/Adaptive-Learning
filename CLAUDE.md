@@ -51,8 +51,9 @@ Target penerapan adalah PostgreSQL Supabase melalui `DATABASE_URL` dan driver `p
 
 ### Observasi dan fitur
 
-- BKT menerima satu observasi biner per mahasiswa dan ID soal pada pengiriman valid pertama. Hasil 1 memerlukan semua tes lulus, seluruh indikator kebenaran penuh dan solusi akhir belum dibuka. Kegagalan jawaban atau penggunaan solusi penuh menghasilkan 0.
-- Petunjuk 1–2 diperbolehkan. Petunjuk terakhir bank bawaan membuka solusi lengkap. Simpan pengiriman ulang untuk umpan balik tanpa observasi atau transisi belajar tambahan.
+- BKT menerima satu observasi biner dari pengiriman valid pertama setiap mahasiswa pada setiap ID soal. Hasil 1 memerlukan semua tes lulus, seluruh indikator kebenaran penuh dan solusi akhir belum dibuka. Kegagalan jawaban atau penggunaan solusi penuh menghasilkan 0.
+- Jika observasi pertama bernilai 0 lalu mahasiswa memperbaikinya sampai lulus tanpa membuka petunjuk apa pun, tambahkan satu observasi 1 beserta transisinya, paling banyak sekali per soal. Observasi 0 tetap tersimpan. Aturan ini sama untuk H01–H05, kelas adaptif dan kelas kontrol.
+- Petunjuk 1–2 diperbolehkan pada jawaban pertama. Petunjuk terakhir bank bawaan membuka solusi lengkap. Simpan pengiriman ulang lainnya untuk umpan balik tanpa observasi atau transisi belajar tambahan. Kalibrasi serta AUC dan RMSE memakai observasi pertama saja.
 - Target penanganan gangguan evaluator adalah melewati observasi dan mempertahankan kesempatan pertama. Sebagian timeout masih dapat tercatat gagal pada kode saat ini.
 - Simpan prediksi benar sebelum observasi. Terapkan posterior lalu transisi `P(T)`. Ambang penguasaan `P(L) ≥ 0,95`. Waktu, nilai /100, efisiensi, kualitas dan suara tetangga tidak mengubah BKT secara langsung.
 - Pretest `simpus-html-mcq-v1` menggunakan skor HTML, waktu, pengalaman dan nilai prasyarat. Jangan mencampur empat fitur ini dengan tujuh fitur latihan atau 13 fitur simulasi H01.
@@ -87,7 +88,7 @@ Gunakan perintah dalam [package.json](package.json). Di PowerShell, gunakan `npm
 | `npm.cmd run data:html` | Buat ulang data sintetis dan lembar soal H02–H05 di `output/knn-html-simulasi/` bila dibutuhkan |
 
 - Uji solusi lengkap, parsial, kosong, kode awal, batas H02/H05, kesalahan berulang dan versi rubrik. Periksa nilai historis setelah migrasi.
-- Uji observasi pertama, solusi penuh, pengiriman ulang, evaluator gagal, parameter BKT dan efek waktu. Uji data KNN minim, jarak nol, seri, kebocoran data, bank habis dan urutan kontrol.
+- Uji observasi pertama, perbaikan tanpa petunjuk, solusi penuh, pengiriman ulang, evaluator gagal, parameter BKT dan efek waktu. Uji data KNN minim, jarak nol, seri, kebocoran data, bank habis dan urutan kontrol.
 - Evaluasi klasifikasi awal dengan akurasi, presisi, recall dan F1. Ukur prediksi BKT sebelum observasi dengan AUC dan RMSE pada mahasiswa uji. Laporkan cakupan dan hasil rekomendasi KNN latihan secara terpisah.
 - Target penelitian satu sesi mencakup pretest, pengacakan berstrata menurut level awal, latihan adaptif atau kontrol dan posttest isomorfik tanpa petunjuk. Bandingkan N-Gain dengan uji Mann–Whitney U. Ukur waktu dan jumlah soal menuju penguasaan serta korelasi Spearman antara penguasaan akhir dan skor posttest.
 - Posttest masih menjadi target pengembangan. Bedakan hasil simulasi, pilot dan penelitian nyata. Jangan menyatakan validasi ahli atau keberhasilan eksperimen tanpa bukti.

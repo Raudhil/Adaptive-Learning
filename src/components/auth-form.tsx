@@ -46,7 +46,7 @@ export function AuthForm({register=false}:{register?:boolean}) {
      </label>
      <label>Nama lengkap<input name="name" required minLength={2} maxLength={120} autoComplete="name"/></label>
     </>}
-    <label>Email kampus<input name="email" type="email" required autoComplete="email" maxLength={254}/></label>
+    <label>{register?"Email kampus":"Email kampus atau ID admin"}<input name="email" type={register?"email":"text"} required autoComplete={register?"email":"username"} maxLength={254}/></label>
     <label>Kata sandi<input name="password" type="password" required minLength={register?12:1} maxLength={72} autoComplete={register?"new-password":"current-password"}/>{register&&<small>Minimal 12 karakter.</small>}</label>
     {register&&role==="student"&&<div className="consent-box">
      <strong>Persetujuan penelitian (opsional)</strong>

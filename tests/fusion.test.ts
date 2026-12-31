@@ -7,7 +7,7 @@ import {join} from "node:path";
 import {crossValidate,metrics,predictions} from "../scripts/bkt-evaluation";
 import {fitBKT,smoothMastery,updateBKT,type AnswerSequence} from "../src/lib/adaptive/bkt";
 import {defaultFusion,fuse} from "../src/lib/adaptive/fusion";
-import {exerciseMedians,nearestStudents,neighborEvidence,practiceProfile,practiceReference,type PracticeMoment,type PracticeStep,type PracticeStudent} from "../src/lib/adaptive/practice";
+import {exerciseMedians,nearestStudents,neighborEvidence,observedStep,practiceProfile,practiceReference,type PracticeMoment,type PracticeStep,type PracticeStudent} from "../src/lib/adaptive/practice";
 import {recommend} from "../src/lib/adaptive/recommender";
 import {simulatedBKT,simulatedPractice} from "../src/lib/adaptive/simulated-practice";
 import {simulatedReference,simulationRandom} from "../src/lib/adaptive/simulated-pretest";
@@ -96,8 +96,8 @@ test("Offline calibration reads the research export and never uses repeats",()=>
     const {learn,guess,slip}=fitBKT(sequences,defaultConfig.bkt), round=(v:number)=>Number(v.toFixed(3));
     const expected={H01:{initial:.2,learn:round(learn),guess:round(guess),slip:round(slip)}};
     assert.deepEqual(run(rows),expected);
-    // A repeat has no observation in the export and changes nothing.
-    assert.deepEqual(run([...rows,["p0","adaptive",null,false,null,null]]),expected);
+    // Neither a repeat without an observation nor a counted correction changes the parameters.
+    assert.deepEqual(run([...rows,["p0","adaptive",null,false,null,null],["p0","adaptive","H01",false,.3,true]]),expected);
     assert.deepEqual(run(rows.filter(r=>r[0]!=="p1"&&r[0]!=="p2"&&r[0]!=="p3")),{},"nine students are not enough");
     assert.ok(crossValidate(sequences,defaultConfig.bkt).rmse<.6);
   }finally{rmSync(folder,{recursive:true});}
@@ -108,6 +108,18 @@ test("Mastery takes four, three and two correct answers in a row from the three 
     let p=defaultConfig.initialByLevel[level],count=0;
     while(p<.95){p=updateBKT(p,true,simulatedBKT[kc]);count++;}
     assert.equal(count,needed,kc+" "+level);
+  }
+});
+
+test("A correction helps less than a right first answer and never masters a KC on its own",()=>{
+  for(const params of [...Object.values(simulatedBKT),defaultConfig.bkt]){
+    // Wrong answers only, from the lowest starting level, lead to the lowest mastery a student can have.
+    let floor=defaultConfig.initialByLevel.pemula;
+    for(let i=0;i<100;i++)floor=updateBKT(floor,false,params);
+    for(let p=floor+.001;p<.95;p+=.001){
+      const wrong=updateBKT(p,false,params), corrected=updateBKT(wrong,true,params);
+      assert.ok(wrong<corrected&&corrected<updateBKT(p,true,params)&&corrected<.95,`${p} became ${corrected}`);
+    }
   }
 });
 
@@ -153,6 +165,26 @@ test("Reference moments use the active BKT values, reachable KCs and nothing fro
     assert.deepEqual(ids(flipped),ids(reference.moments));
     assert.equal(new Set(ids(reference.moments)).size,5);
   }
+});
+
+test("A correction updates the profile, but it is never the next exercise or a measured time",()=>{
+  const [a,b]=bank("H01").map(e=>e.id), row={kc_id:"H01",exercise_id:a,duration_ms:90000};
+  const wrong=observedStep({...row,observed_correct:false,is_first:true}), corrected=observedStep({...row,observed_correct:true,is_first:false,duration_ms:240000});
+  assert.deepEqual(wrong,{kc_id:"H01",exercise_id:a,correct:false,seconds:90});
+  assert.deepEqual(corrected,{kc_id:"H01",exercise_id:a,correct:true,seconds:0,correction:true});
+  const next=answer("H01",b,true,60), {medians,moments}=practiceReference([{id:"s",level:"pemula",steps:[wrong,corrected,next]}],nodes,config);
+  assert.equal(medians.get(a),90);
+  assert.deepEqual(moments.map(m=>[m.next.exercise_id,m.failed]),[[b,true],[b,false]]);
+  const low=updateBKT(.2,false,simulatedBKT.H01), high=updateBKT(low,true,simulatedBKT.H01);
+  for(const [i,[p,error]] of [[low,1],[high,.5]].entries()){
+    near(moments[i].profile[0],p);
+    near(moments[i].profile[5],.5);
+    near(moments[i].profile[6],error);
+  }
+  // A corrected mistake no longer counts as being stuck.
+  const stuck=[answer("H01",b,false),wrong];
+  assert.equal(decide(.4,stuck).audit.failures,2);
+  assert.deepEqual([decide(.4,[...stuck,corrected]).audit.failures,decide(.4,[...stuck,corrected]).review],[0,false]);
 });
 
 /** Five or fewer reference students at one H01 moment. They share a profile unless a distance is given. */

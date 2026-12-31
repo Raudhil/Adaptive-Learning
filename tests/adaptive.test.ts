@@ -93,7 +93,7 @@ test("Finished exercises are never recommended again; students may still ask to 
  assert.match(recommend({...html,mastery:{...ready,H03:.97},attempted:bank("H02")}).reason,/Soal baru H02 sudah habis/);
  const again=recommend({...html,mastery,attempted:bank("H01"),requestedKc:"H01"});
  assert.ok(again.repeat&&bank("H01").includes(again.exercise_id!));
- assert.match(again.reason,/tidak mengubah penguasaan/);
+ assert.match(again.reason,/untuk mengulang.*memperbaiki jawaban pertama yang salah tanpa membuka hint/);
 });
 test("Control class keeps the fixed order whatever the mastery",()=>{
  const order=htmlIds.flatMap(bank);

@@ -4,8 +4,16 @@ import { HTML_KC_IDS } from "../assessment/html-criteria";
 import { updateBKT } from "./bkt";
 import { prerequisiteReadiness } from "./prerequisites";
 
-/** One first valid answer. Repeats, drafts, the pretest and technical failures never become a step. */
-export type PracticeStep={kc_id:string; exercise_id:string; correct:boolean; seconds:number};
+/**
+ * One answer that updated BKT: the first valid answer, or the later correction of a wrong one without hints.
+ * Other repeats, drafts, the pretest and technical failures never become a step.
+ */
+export type PracticeStep={kc_id:string; exercise_id:string; correct:boolean; seconds:number; correction?:boolean};
+/** The timer of a correction also covers the first answer, so a correction has no time of its own. */
+export const observedStep=(row:Record<string,any>):PracticeStep=>({
+  kc_id:row.kc_id,exercise_id:row.exercise_id,correct:row.observed_correct,
+  ...(row.is_first?{seconds:row.duration_ms/1000}:{seconds:0,correction:true}),
+});
 /** `level` comes from the pretest KNN. Steps are in the order the student worked. */
 export type PracticeStudent={id:string; level:Level; steps:PracticeStep[]};
 export type Medians=Map<string,number>;
@@ -57,7 +65,8 @@ export function practiceReference(students:PracticeStudent[],nodes:KC[],config:M
       const own=done.get(kc_id)??[];
       own.push(step);
       done.set(kc_id,own);
-      const next=steps.slice(i+1).find(s=>s.kc_id===kc_id), profile=practiceProfile(mastery,own,medians);
+      // The next exercise is new work. A correction of an old one says nothing about which activity helps.
+      const next=steps.slice(i+1).find(s=>s.kc_id===kc_id&&!s.correction), profile=practiceProfile(mastery,own,medians);
       if(next&&profile&&mastery[kc_id]<config.masteryThreshold)moments.push({student:id,kc_id,profile,failed:!step.correct,next});
     }
   }
